@@ -1,0 +1,245 @@
+export interface ConversationItem {
+  id: string;
+  number: number;
+  questionZh: string;
+  /** Optional cleaner Mandarin text specifically for natural TTS pronunciation (e.g., omitting parenthetical notes). */
+  questionAudioZh?: string;
+  questionPinyin: string;
+  questionAr: string;
+  answerZh: string;
+  /** Optional Mandarin text specifically for TTS (e.g., reading "30天" strictly as "三十天"). */
+  answerAudioZh?: string;
+  answerPinyin: string;
+  answerAr: string;
+  editable?: boolean;
+  defaultBookmarked?: boolean;
+  /** Related question IDs used to craft realistic exam distractors (e.g., 几节课 vs 几门课). */
+  confusableIds: string[];
+}
+
+export interface ReadingSentence {
+  id: string;
+  zh: string;
+  pinyin: string;
+  ar: string;
+}
+
+export interface ReadingPassage {
+  id: string;
+  number: number;
+  titleZh: string;
+  titleEn: string;
+  titleAr: string;
+  textZh: string;
+  pinyin: string;
+  arabic: string;
+  sentences: ReadingSentence[];
+  defaultBookmarked?: boolean;
+}
+
+export interface CustomStudySentence {
+  id: string;
+  zh: string;
+  pinyin: string;
+  ar: string;
+  createdAt: number;
+}
+
+export const INITIAL_CONVERSATION_ITEMS: ConversationItem[] = [
+  {
+    id: 'q-1',
+    number: 1,
+    questionZh: '今天是几月几号？',
+    questionPinyin: 'Jīntiān shì jǐ yuè jǐ hào?',
+    questionAr: 'النهاردة كام في الشهر؟',
+    answerZh: '二月一号',
+    answerPinyin: 'Èr yuè yī hào',
+    answerAr: 'الأول من فبراير (١ فبراير)',
+    confusableIds: ['q-2', 'q-4', 'q-11', 'q-13'],
+  },
+  {
+    id: 'q-2',
+    number: 2,
+    questionZh: '你的生日是几月几号？',
+    questionPinyin: 'Nǐ de shēngrì shì jǐ yuè jǐ hào?',
+    questionAr: 'عيد ميلادك امتى؟',
+    answerZh: '一月一号',
+    answerPinyin: 'Yī yuè yī hào',
+    answerAr: 'الأول من يناير (١ يناير)',
+    confusableIds: ['q-1', 'q-4', 'q-3', 'q-11'],
+  },
+  {
+    id: 'q-3',
+    number: 3,
+    questionZh: '朋友送了你什么礼物？',
+    questionPinyin: 'Péngyou sòng le nǐ shénme lǐwù?',
+    questionAr: 'صاحبك جابلك هدية إيه؟',
+    answerZh: '电脑，手机',
+    answerPinyin: 'Diànnǎo, shǒujī',
+    answerAr: 'كمبيوتر، موبايل',
+    confusableIds: ['q-10', 'q-4', 'q-2', 'q-14'],
+  },
+  {
+    id: 'q-4',
+    number: 4,
+    questionZh: '你的生日怎么过？',
+    questionPinyin: 'Nǐ de shēngrì zěnme guò?',
+    questionAr: 'بتحتفل بعيد ميلادك إزاي؟',
+    answerZh: '我和朋友一起吃饭',
+    answerPinyin: 'Wǒ hé péngyou yīqǐ chīfàn',
+    answerAr: 'باكل مع أصحابي سوا',
+    editable: true,
+    confusableIds: ['q-2', 'q-3', 'q-1', 'q-5'],
+  },
+  {
+    id: 'q-5',
+    number: 5,
+    questionZh: '你几点起床？（睡觉）',
+    questionAudioZh: '你几点起床？',
+    questionPinyin: 'Nǐ jǐ diǎn qǐchuáng? (Shuìjiào)',
+    questionAr: 'بتصحى الساعة كام؟ (بتنام)',
+    answerZh: '我七点起床',
+    answerPinyin: 'Wǒ qī diǎn qǐchuáng',
+    answerAr: 'بصحى الساعة سبعة',
+    editable: true,
+    confusableIds: ['q-6', 'q-9', 'q-12', 'q-7'],
+  },
+  {
+    id: 'q-6',
+    number: 6,
+    questionZh: '每天几点上课？（下课）',
+    questionAudioZh: '每天几点上课？',
+    questionPinyin: 'Měitiān jǐ diǎn shàngkè? (Xiàkè)',
+    questionAr: 'بتبدأ محاضرات الساعة كام كل يوم؟ (بتخلص)',
+    answerZh: '每天八点上课',
+    answerPinyin: 'Měitiān bā diǎn shàngkè',
+    answerAr: 'كل يوم المحاضرات بتبدأ الساعة ثمانية',
+    editable: true,
+    confusableIds: ['q-5', 'q-7', 'q-8', 'q-9'],
+  },
+  {
+    id: 'q-7',
+    number: 7,
+    questionZh: '有几节课？',
+    questionPinyin: 'Yǒu jǐ jié kè?',
+    questionAr: 'عندك كام محاضرة؟',
+    answerZh: '三节课',
+    answerPinyin: 'Sān jié kè',
+    answerAr: 'تلات محاضرات',
+    confusableIds: ['q-8', 'q-6', 'q-9', 'q-10'],
+  },
+  {
+    id: 'q-8',
+    number: 8,
+    questionZh: '有几门课？',
+    questionPinyin: 'Yǒu jǐ mén kè?',
+    questionAr: 'عندك كام مادة؟',
+    answerZh: '三门课',
+    answerPinyin: 'Sān mén kè',
+    answerAr: 'تلات مواد',
+    confusableIds: ['q-7', 'q-6', 'q-9', 'q-10'],
+  },
+  {
+    id: 'q-9',
+    number: 9,
+    questionZh: '一天学习几个小时？',
+    questionPinyin: 'Yī tiān xuéxí jǐ gè xiǎoshí?',
+    questionAr: 'بتذاكر كام ساعة في اليوم؟',
+    answerZh: '四个小时',
+    answerPinyin: 'Sì gè xiǎoshí',
+    answerAr: 'أربع ساعات',
+    confusableIds: ['q-12', 'q-7', 'q-8', 'q-6'],
+  },
+  {
+    id: 'q-10',
+    number: 10,
+    questionZh: '你的作业是什么？',
+    questionPinyin: 'Nǐ de zuòyè shì shénme?',
+    questionAr: 'الواجب بتاعك إيه؟',
+    answerZh: '记生词，写汉字，念课文',
+    answerPinyin: 'Jì shēngcí, xiě hànzì, niàn kèwén',
+    answerAr: 'حفظ الكلمات الجديدة، كتابة الرموز، قراءة النص',
+    confusableIds: ['q-3', 'q-7', 'q-8', 'q-9'],
+  },
+  {
+    id: 'q-11',
+    number: 11,
+    questionZh: '一个月有多少天？',
+    questionPinyin: 'Yī gè yuè yǒu duōshǎo tiān?',
+    questionAr: 'الشهر فيه كام يوم؟',
+    answerZh: '30天',
+    answerAudioZh: '三十天',
+    answerPinyin: 'Sānshí tiān',
+    answerAr: '٣٠ يوم',
+    defaultBookmarked: true,
+    confusableIds: ['q-13', 'q-12', 'q-1', 'q-9'],
+  },
+  {
+    id: 'q-12',
+    number: 12,
+    questionZh: '一天有多少个小时？',
+    questionPinyin: 'Yī tiān yǒu duōshǎo gè xiǎoshí?',
+    questionAr: 'اليوم فيه كام ساعة؟',
+    answerZh: '二十四个小时',
+    answerPinyin: 'Èrshísì gè xiǎoshí',
+    answerAr: '٢٤ ساعة',
+    defaultBookmarked: true,
+    confusableIds: ['q-9', 'q-11', 'q-13', 'q-5'],
+  },
+  {
+    id: 'q-13',
+    number: 13,
+    questionZh: '一年有多少天？',
+    questionPinyin: 'Yī nián yǒu duōshǎo tiān?',
+    questionAr: 'السنة فيها كام يوم؟',
+    answerZh: '三百六十五天',
+    answerPinyin: 'Sānbǎi liùshíwǔ tiān',
+    answerAr: '٣٦٥ يوم',
+    confusableIds: ['q-11', 'q-12', 'q-1', 'q-2'],
+  },
+  {
+    id: 'q-14',
+    number: 14,
+    questionZh: '中国的首都是哪里？埃及的呢？',
+    questionPinyin: 'Zhōngguó de shǒudū shì nǎlǐ? Āijí de ne?',
+    questionAr: 'عاصمة الصين فين؟ ومصر؟',
+    answerZh: '北京，开罗',
+    answerPinyin: 'Běijīng, Kāiluó',
+    answerAr: 'بكين، القاهرة',
+    defaultBookmarked: true,
+    confusableIds: ['q-3', 'q-10', 'q-13', 'q-1'],
+  },
+];
+
+export const INITIAL_READING_PASSAGES: ReadingPassage[] = [
+  {
+    id: 'p-1',
+    number: 1,
+    titleZh: '1 家庭',
+    titleEn: 'Family',
+    titleAr: 'العائلة',
+    textZh: '麦克家有七口人，爸爸、妈妈、两个哥哥、姐姐、弟弟和我。爸爸是老师，妈妈不工作，哥哥是医生，他工作很忙。',
+    pinyin:
+      'Màikè jiā yǒu qī kǒu rén, bàba, māma, liǎng gè gēge, jiějie, dìdi hé wǒ. Bàba shì lǎoshī, māma bù gōngzuò, gēge shì yīshēng, tā gōngzuò hěn máng.',
+    arabic:
+      'عائلة مايك تتكون من سبعة أفراد: الأب، الأم، أخوان أكبر، أخت كبرى، أخ أصغر، وأنا. الأب معلم، والأم لا تعمل، والأخ الأكبر طبيب وعمله مزدحم جداً.',
+    sentences: [
+      {
+        id: 'p-1-s1',
+        zh: '麦克家有七口人，爸爸、妈妈、两个哥哥、姐姐、弟弟和我。',
+        pinyin: 'Màikè jiā yǒu qī kǒu rén, bàba, māma, liǎng gè gēge, jiějie, dìdi hé wǒ.',
+        ar: 'عائلة مايك تتكون من سبعة أفراد: الأب، الأم، أخوان أكبر، أخت كبرى، أخ أصغر، وأنا.',
+      },
+      {
+        id: 'p-1-s2',
+        zh: '爸爸是老师，妈妈不工作，哥哥是医生，他工作很忙。',
+        pinyin: 'Bàba shì lǎoshī, māma bù gōngzuò, gēge shì yīshēng, tā gōngzuò hěn máng.',
+        ar: 'الأب معلم، والأم لا تعمل، والأخ الأكبر طبيب وعمله مزدحم جداً.',
+      },
+    ],
+  },
+];
+
+export const DEFAULT_BOOKMARK_IDS = INITIAL_CONVERSATION_ITEMS.filter((item) => item.defaultBookmarked).map(
+  (item) => item.id
+);

@@ -1,0 +1,6 @@
+{
+  "name": "BAZZ Mandarin Studio",
+  "description": "تطبيق تفاعلي لممارسة المحادثة والقراءة باللغة الصينية (BAZZ) مع نطق صوتي طبيعي، ومحاكي امتحان الدكتور الشفوي، ومولد صوتيات صينية مخصصة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
