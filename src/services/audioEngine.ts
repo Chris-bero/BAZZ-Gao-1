@@ -304,6 +304,11 @@ async function fetchDirectGeminiTts(text: string, voice: VoiceOption, apiKey: st
       voiceName: DIRECT_FAILOVER_VOICE_MAP[voice] ?? 'Kore',
       promptText: text,
     },
+    {
+      model: 'gemini-3.8-flash-tts',
+      voiceName: DIRECT_FAILOVER_VOICE_MAP[voice] ?? 'Kore',
+      promptText: text,
+    },
   ];
 
   let lastError: unknown;
@@ -311,6 +316,7 @@ async function fetchDirectGeminiTts(text: string, voice: VoiceOption, apiKey: st
   for (const cfg of attempts) {
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent`;
+
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
@@ -339,14 +345,43 @@ async function fetchDirectGeminiTts(text: string, voice: VoiceOption, apiKey: st
 
       if (!res.ok) {
         const errText = await res.text().catch(() => '');
-        console.error('[Direct Gemini TTS Error]', { model: cfg.model, status: res.status, errText });
-        if (res.status === 403 || (res.status === 400 && errText.includes('API_KEY_INVALID'))) {
+        let upstreamMsg = '';
+        try {
+          const parsed = JSON.parse(errText);
+          upstreamMsg = parsed?.error?.message ?? '';
+        } catch {
+          upstreamMsg = errText.slice(0, 140);
+        }
+        console.error('[Direct Gemini TTS Error]', {
+          model: cfg.model,
+          status: res.status,
+          upstreamMsg,
+          errText,
+        });
+        if (
+          res.status === 401 ||
+          res.status === 403 ||
+          (res.status === 400 && (errText.includes('API_KEY_INVALID') || errText.includes('API key')))
+        ) {
           throw new TtsApiError(
-            'مفتاح Gemini API غير صالح. يرجى تحديثه من «إعدادات الصوت / API Key».',
+            'مفتاح Gemini API غير صالح أو لا يملك صلاحية الوصول. يرجى مراجعته من «إعدادات الصوت / API Key».',
             { code: 'INVALID_API_KEY', status: res.status }
           );
         }
-        lastError = new TtsApiError('تعذر توليد الصوت من Gemini API.', { status: res.status });
+        if (res.status === 429) {
+          const isDaily = errText.includes('PerDay') || errText.includes('per day');
+          lastError = new TtsApiError(
+            isDaily
+              ? 'تم استنفاد الحصة المجانية اليومية لصوت Gemini على هذا المشروع (10 طلبات/يوم لكل نموذج). استخدم مفتاحاً من مشروع آخر أو فعّل الفوترة في Google AI Studio.'
+              : 'تم تجاوز حد الطلبات المؤقت (429) لمفتاح Gemini API. انتظر دقيقة ثم حاول مجدداً.',
+            { code: isDaily ? 'DAILY_QUOTA_EXCEEDED' : 'RATE_LIMITED', status: 429 }
+          );
+          continue;
+        }
+        lastError = new TtsApiError(
+          `تعذر توليد الصوت من Gemini API (HTTP ${res.status}${upstreamMsg ? `: ${upstreamMsg.slice(0, 80)}` : ''}).`,
+          { status: res.status }
+        );
         continue;
       }
 

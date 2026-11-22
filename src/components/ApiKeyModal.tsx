@@ -12,13 +12,27 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
   const [keyInput, setKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [serverHasKey, setServerHasKey] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setKeyInput(getSavedLocalApiKey());
-      setShowKey(false);
-      setSavedNotice(false);
-    }
+    if (!isOpen) return;
+    setKeyInput(getSavedLocalApiKey());
+    setShowKey(false);
+    setSavedNotice(false);
+
+    let cancelled = false;
+    fetch('/api/health', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { hasServerKey?: boolean } | null) => {
+        if (!cancelled) setServerHasKey(Boolean(data?.hasServerKey));
+      })
+      .catch(() => {
+        if (!cancelled) setServerHasKey(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -49,7 +63,7 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-5 shadow-lg"
+        className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -62,7 +76,7 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
                 إعدادات الصوت / Gemini API Key
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                مطلوب فقط عند فتح التطبيق في نافذة متصفح خارجية مستقلة
+                مطلوب فقط عند التشغيل المستقل بدون خادم أو لاستخدام حصتك الخاصة
               </p>
             </div>
           </div>
@@ -76,6 +90,12 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
           </button>
         </div>
 
+        {serverHasKey && (
+          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 leading-relaxed">
+            الصوت يعمل تلقائياً عبر مفتاح الخادم المدمج. يمكنك ترك الحقل فارغاً لاستخدامه مباشرة، أو إدخال مفتاح Google AI Studio الشخصي.
+          </div>
+        )}
+
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="gemini-api-key-input" className="block text-xs font-medium text-slate-700">
@@ -88,7 +108,7 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
                 dir="ltr"
-                placeholder="AIzaSy..."
+                placeholder="AIza... أو AQ...."
                 autoComplete="off"
                 className="w-full pl-10 pr-3 py-2.5 text-sm font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-[#0F4C81] focus:bg-white"
               />
@@ -101,6 +121,7 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+
             <p className="text-[11px] text-slate-500 leading-relaxed">
               يُحفظ المفتاح محلياً في متصفحك فقط (<code className="font-mono">localStorage</code>) ولا يُشارك مع أي جهة أخرى.
             </p>
