@@ -180,11 +180,26 @@ export async function getMandarinAudioBlob(text: string, voice: VoiceOption): Pr
   if (existingPromise) return existingPromise;
 
   const fetchPromise = (async () => {
-    const response = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cleanText, voice }),
-    });
+    let response: Response | null = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        response = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: cleanText, voice }),
+        });
+        if (response.ok || (response.status !== 502 && response.status !== 503 && response.status !== 504)) {
+          break;
+        }
+      } catch (netErr) {
+        if (attempt === 2) throw netErr;
+      }
+      await new Promise((r) => setTimeout(r, 350));
+    }
+
+    if (!response) {
+      throw new Error('تعذر الاتصال بخادم الصوت.');
+    }
 
     if (!response.ok) {
       let errorMsg = 'تعذر توليد الصوت الصيني. يرجى المحاولة مرة أخرى.';
