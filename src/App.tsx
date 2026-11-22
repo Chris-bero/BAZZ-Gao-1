@@ -8,6 +8,7 @@ import {
 import {
   getMandarinAudioBlob,
   isRunningInExternalBrowser,
+  MandarinSequenceItem,
   PlaybackSpeed,
   playMandarinSequence,
   playMandarinText,
@@ -181,35 +182,41 @@ export default function App() {
   }, []);
 
   const handlePlayText = useCallback(
-    async (key: string, text: string, label: string) => {
+    async (key: string, text: string, label: string, staticUrl?: string) => {
       // Unlock AudioContext & HTMLAudioElement synchronously inside the user's click handler
       unlockAudioPlayback();
       setErrorBanner(null);
       try {
-        await playMandarinText(text, voice, speed, {
-          onLoading: () => {
-            setLoadingKey(key);
-            setPlayingKey(null);
-            setActiveAudioLabel(label);
+        await playMandarinText(
+          text,
+          voice,
+          speed,
+          {
+            onLoading: () => {
+              setLoadingKey(key);
+              setPlayingKey(null);
+              setActiveAudioLabel(label);
+            },
+            onPlaying: () => {
+              setLoadingKey(null);
+              setPlayingKey(key);
+              setActiveAudioLabel(label);
+            },
+            onEnded: () => {
+              setLoadingKey(null);
+              setPlayingKey(null);
+              setActiveAudioLabel(null);
+            },
+            onFallback: (reason, needsApiKey) => {
+              setErrorBanner({ message: reason, needsApiKey });
+              if (needsApiKey && isRunningInExternalBrowser() && !sessionStorage.getItem('bazz_api_key_prompted')) {
+                sessionStorage.setItem('bazz_api_key_prompted', '1');
+                setIsApiKeyModalOpen(true);
+              }
+            },
           },
-          onPlaying: () => {
-            setLoadingKey(null);
-            setPlayingKey(key);
-            setActiveAudioLabel(label);
-          },
-          onEnded: () => {
-            setLoadingKey(null);
-            setPlayingKey(null);
-            setActiveAudioLabel(null);
-          },
-          onFallback: (reason, needsApiKey) => {
-            setErrorBanner({ message: reason, needsApiKey });
-            if (needsApiKey && isRunningInExternalBrowser() && !sessionStorage.getItem('bazz_api_key_prompted')) {
-              sessionStorage.setItem('bazz_api_key_prompted', '1');
-              setIsApiKeyModalOpen(true);
-            }
-          },
-        });
+          staticUrl
+        );
       } catch (err: unknown) {
         setLoadingKey(null);
         setPlayingKey(null);
@@ -228,11 +235,11 @@ export default function App() {
   );
 
   const handlePlaySequence = useCallback(
-    async (key: string, texts: string[], label: string) => {
+    async (key: string, sequenceItems: MandarinSequenceItem[], label: string) => {
       unlockAudioPlayback();
       setErrorBanner(null);
       try {
-        await playMandarinSequence(texts, voice, speed, {
+        await playMandarinSequence(sequenceItems, voice, speed, {
           onLoading: () => {
             setLoadingKey(key);
             setPlayingKey(null);
@@ -274,11 +281,11 @@ export default function App() {
   );
 
   const handleDownloadAudio = useCallback(
-    async (key: string, text: string, filenameBase: string) => {
+    async (key: string, text: string, filenameBase: string, staticUrl?: string) => {
       setErrorBanner(null);
       setDownloadingKey(key);
       try {
-        const blob = await getMandarinAudioBlob(text, voice);
+        const blob = await getMandarinAudioBlob(text, voice, { staticUrl });
         triggerBlobDownload(blob, `${sanitizeFilename(filenameBase)}.wav`);
       } catch (err: unknown) {
         const message =
@@ -455,10 +462,12 @@ export default function App() {
             loadingKey={loadingKey}
             downloadingKey={downloadingKey}
             onToggleBookmark={handleToggleBookmark}
-            onPlayText={(key, text, label) => void handlePlayText(key, text, label)}
-            onPlaySequence={(key, texts, label) => void handlePlaySequence(key, texts, label)}
+            onPlayText={(key, text, label, staticUrl) => void handlePlayText(key, text, label, staticUrl)}
+            onPlaySequence={(key, seqItems, label) => void handlePlaySequence(key, seqItems, label)}
             onStopAudio={handleStopAudio}
-            onDownloadAudio={(key, text, filename) => void handleDownloadAudio(key, text, filename)}
+            onDownloadAudio={(key, text, filename, staticUrl) =>
+              void handleDownloadAudio(key, text, filename, staticUrl)
+            }
             onSaveEditedAnswer={handleSaveEditedAnswer}
             onResetEditedAnswer={handleResetEditedAnswer}
             onDeleteCustomSentence={handleDeleteCustomSentence}
@@ -504,9 +513,10 @@ export default function App() {
         </div>
       </footer>
 
-      {/* External Browser API Key Modal */}
+      {/* External Browser API Key & Pre-Bundled Audio Pack Modal */}
       <ApiKeyModal
         isOpen={isApiKeyModalOpen}
+        voice={voice}
         onClose={() => setIsApiKeyModalOpen(false)}
         onSaved={(hasKey) => {
           if (hasKey) {

@@ -1,5 +1,5 @@
 import { CustomStudySentence, DEFAULT_BOOKMARK_IDS } from '../data';
-import { PlaybackSpeed, VoiceOption } from './audioEngine';
+import { PlaybackSpeed, SPEED_OPTIONS, VoiceOption } from './audioEngine';
 
 const KEYS = {
   BOOKMARKS: 'bazz_bookmarks_v1',
@@ -85,8 +85,7 @@ export function loadAudioPrefs(): AudioPrefs {
     const parsed = JSON.parse(raw);
     const voice: VoiceOption =
       parsed?.voice === 'Fenrir' || parsed?.voice === 'Charon' ? 'Fenrir' : 'Aoede';
-    const validSpeeds: PlaybackSpeed[] = [0.75, 0.9, 1.0, 1.2];
-    const speed: PlaybackSpeed = validSpeeds.includes(parsed?.speed) ? parsed.speed : 0.9;
+    const speed: PlaybackSpeed = SPEED_OPTIONS.includes(parsed?.speed) ? parsed.speed : 0.9;
     return { voice, speed };
   } catch {
     return { voice: 'Aoede', speed: 0.9 };

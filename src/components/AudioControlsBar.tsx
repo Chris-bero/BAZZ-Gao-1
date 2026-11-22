@@ -54,13 +54,13 @@ export function AudioControlsBar({
         <div className="hidden sm:block h-5 w-px bg-slate-200" aria-hidden="true" />
 
         {/* Playback Speed Selector */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
             <Gauge className="w-3.5 h-3.5 text-slate-400" />
             السرعة
           </span>
           <div
-            className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg"
+            className="inline-flex flex-wrap items-center p-0.5 bg-slate-100 rounded-lg"
             dir="ltr"
             role="group"
             aria-label="سرعة النطق"
@@ -72,7 +72,7 @@ export function AudioControlsBar({
                   key={s}
                   type="button"
                   onClick={() => onSpeedChange(s)}
-                  className={`px-2.5 py-1.5 text-xs font-medium tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-2 py-1.5 text-xs font-medium tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-white text-[#0F4C81] shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'

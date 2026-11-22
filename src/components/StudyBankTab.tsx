@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConversationItem, CustomStudySentence, ReadingPassage } from '../data';
+import { MandarinSequenceItem } from '../services/audioEngine';
 import { EditedAnswer } from '../services/storage';
 
 interface StudyBankTabProps {
@@ -28,10 +29,10 @@ interface StudyBankTabProps {
   loadingKey: string | null;
   downloadingKey: string | null;
   onToggleBookmark: (id: string) => void;
-  onPlayText: (key: string, text: string, label: string) => void;
-  onPlaySequence: (key: string, texts: string[], label: string) => void;
+  onPlayText: (key: string, text: string, label: string, staticUrl?: string) => void;
+  onPlaySequence: (key: string, items: MandarinSequenceItem[], label: string) => void;
   onStopAudio: () => void;
-  onDownloadAudio: (key: string, text: string, filename: string) => void;
+  onDownloadAudio: (key: string, text: string, filename: string, staticUrl?: string) => void;
   onSaveEditedAnswer: (id: string, edited: EditedAnswer) => void;
   onResetEditedAnswer: (id: string) => void;
   onDeleteCustomSentence: (id: string) => void;
@@ -254,6 +255,7 @@ export function StudyBankTab({
               const edited = editedAnswers[item.id];
               const answerZh = edited?.answerZh ?? item.answerZh;
               const answerAudioZh = edited?.answerZh ?? item.answerAudioZh ?? item.answerZh;
+              const answerStaticUrl = edited ? undefined : item.answerAudioUrl;
               const answerPinyin = edited?.answerPinyin ?? item.answerPinyin;
               const answerAr = edited?.answerAr ?? item.answerAr;
               const questionAudioZh = item.questionAudioZh ?? item.questionZh;
@@ -474,7 +476,7 @@ export function StudyBankTab({
                       onClick={() =>
                         playingKey === qPlayKey
                           ? onStopAudio()
-                          : onPlayText(qPlayKey, questionAudioZh, item.questionZh)
+                          : onPlayText(qPlayKey, questionAudioZh, item.questionZh, item.questionAudioUrl)
                       }
                       disabled={loadingKey === qPlayKey}
                       title="استماع للسؤال"
@@ -502,7 +504,8 @@ export function StudyBankTab({
                         onDownloadAudio(
                           qDlKey,
                           questionAudioZh,
-                          `BAZZ_Q${String(item.number).padStart(2, '0')}_${questionAudioZh}`
+                          `BAZZ_Q${String(item.number).padStart(2, '0')}_${questionAudioZh}`,
+                          item.questionAudioUrl
                         )
                       }
                       disabled={downloadingKey === qDlKey}
@@ -523,7 +526,7 @@ export function StudyBankTab({
                       onClick={() =>
                         playingKey === aPlayKey
                           ? onStopAudio()
-                          : onPlayText(aPlayKey, answerAudioZh, answerZh)
+                          : onPlayText(aPlayKey, answerAudioZh, answerZh, answerStaticUrl)
                       }
                       disabled={loadingKey === aPlayKey}
                       title="استماع للإجابة"
@@ -551,7 +554,8 @@ export function StudyBankTab({
                         onDownloadAudio(
                           aDlKey,
                           answerAudioZh,
-                          `BAZZ_A${String(item.number).padStart(2, '0')}_${answerZh}`
+                          `BAZZ_A${String(item.number).padStart(2, '0')}_${answerZh}`,
+                          answerStaticUrl
                         )
                       }
                       disabled={downloadingKey === aDlKey}
@@ -574,7 +578,10 @@ export function StudyBankTab({
                           ? onStopAudio()
                           : onPlaySequence(
                               qaPlayKey,
-                              [questionAudioZh, answerAudioZh],
+                              [
+                                { text: questionAudioZh, staticUrl: item.questionAudioUrl },
+                                { text: answerAudioZh, staticUrl: answerStaticUrl },
+                              ],
                               `محادثة ${item.number}`
                             )
                       }
@@ -639,7 +646,7 @@ export function StudyBankTab({
                         onClick={() =>
                           playingKey === fullPlayKey
                             ? onStopAudio()
-                            : onPlayText(fullPlayKey, passage.textZh, passage.titleZh)
+                            : onPlayText(fullPlayKey, passage.textZh, passage.titleZh, passage.audioUrl)
                         }
                         disabled={loadingKey === fullPlayKey}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0F4C81] hover:bg-[#0c3e6b] rounded-lg transition-colors whitespace-nowrap shrink-0"
@@ -657,7 +664,12 @@ export function StudyBankTab({
                       <button
                         type="button"
                         onClick={() =>
-                          onDownloadAudio(fullDlKey, passage.textZh, `BAZZ_Reading_${passage.titleZh}`)
+                          onDownloadAudio(
+                            fullDlKey,
+                            passage.textZh,
+                            `BAZZ_Reading_${passage.titleZh}`,
+                            passage.audioUrl
+                          )
                         }
                         disabled={downloadingKey === fullDlKey}
                         title="تحميل صوت الفقرة (WAV)"

@@ -187,6 +187,21 @@ async function generateWithClient(
     try {
       return await callSingleTtsModel(ai, model, text, voiceName);
     } catch (err: unknown) {
+      const firstStatus =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : undefined;
+
+      // Retry once automatically on transient HTTP 503 (Service Unavailable / Overloaded)
+      if (firstStatus === 503) {
+        await new Promise((r) => setTimeout(r, 900));
+        try {
+          return await callSingleTtsModel(ai, model, text, voiceName);
+        } catch (retryErr: unknown) {
+          err = retryErr;
+        }
+      }
+
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
       const status =
@@ -343,6 +358,16 @@ async function startServer() {
   });
 
   const isProd = process.env.NODE_ENV === 'production';
+
+  // Serve pre-bundled static audio files directly and return a real 404 if missing
+  // (preventing Vite/Express SPA fallback from returning index.html with HTTP 200)
+  const staticAudioDir = isProd
+    ? path.resolve(__dirname, 'dist', 'audio')
+    : path.resolve(__dirname, 'public', 'audio');
+  app.use('/audio', express.static(staticAudioDir, { fallthrough: true }));
+  app.use('/audio', (_req, res) => {
+    res.status(404).json({ error: 'Static audio file not found' });
+  });
 
   if (!isProd) {
     const vite = await createViteServer({

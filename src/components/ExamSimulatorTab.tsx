@@ -14,7 +14,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ConversationItem } from '../data';
-import { PlaybackSpeed, SPEED_OPTIONS, unlockAudioPlayback } from '../services/audioEngine';
+import {
+  MandarinSequenceItem,
+  PlaybackSpeed,
+  SPEED_OPTIONS,
+  unlockAudioPlayback,
+} from '../services/audioEngine';
 import { EditedAnswer } from '../services/storage';
 
 interface ExamSimulatorTabProps {
@@ -26,8 +31,8 @@ interface ExamSimulatorTabProps {
   loadingKey: string | null;
   onSpeedChange: (speed: PlaybackSpeed) => void;
   onToggleBookmark: (id: string) => void;
-  onPlayText: (key: string, text: string, label: string) => Promise<void>;
-  onPlaySequence: (key: string, texts: string[], label: string) => Promise<void>;
+  onPlayText: (key: string, text: string, label: string, staticUrl?: string) => Promise<void>;
+  onPlaySequence: (key: string, items: MandarinSequenceItem[], label: string) => Promise<void>;
   onStopAudio: () => void;
 }
 
@@ -41,6 +46,7 @@ interface ExamRound {
   item: ConversationItem;
   resolvedAnswerZh: string;
   resolvedAnswerAudioZh: string;
+  resolvedAnswerStaticUrl?: string;
   resolvedAnswerPinyin: string;
   resolvedAnswerAr: string;
   questionChoices: QuestionChoice[];
@@ -128,6 +134,7 @@ function buildExamRounds(
       item,
       resolvedAnswerZh,
       resolvedAnswerAudioZh,
+      resolvedAnswerStaticUrl: edited ? undefined : item.answerAudioUrl,
       resolvedAnswerPinyin,
       resolvedAnswerAr,
       questionChoices,
@@ -177,7 +184,7 @@ export function ExamSimulatorTab({
       const key = `exam-prompt-${idx}-${round.item.id}`;
       setAutoplayBlockedNotice(false);
       try {
-        await onPlayText(key, audioText, `سؤال الامتحان ${idx + 1}`);
+        await onPlayText(key, audioText, `سؤال الامتحان ${idx + 1}`, round.item.questionAudioUrl);
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'NotAllowedError') {
           setAutoplayBlockedNotice(true);
@@ -239,7 +246,14 @@ export function ExamSimulatorTab({
     // Auto-play full Q&A sequence for instant auditory reinforcement
     const qAudio = currentRound.item.questionAudioZh ?? currentRound.item.questionZh;
     const aAudio = currentRound.resolvedAnswerAudioZh;
-    void onPlaySequence(reviewAudioKey, [qAudio, aAudio], 'مراجعة السؤال والإجابة').catch(() => {
+    void onPlaySequence(
+      reviewAudioKey,
+      [
+        { text: qAudio, staticUrl: currentRound.item.questionAudioUrl },
+        { text: aAudio, staticUrl: currentRound.resolvedAnswerStaticUrl },
+      ],
+      'مراجعة السؤال والإجابة'
+    ).catch(() => {
       // Ignore autoplay errors in review; user has explicit replay button
     });
   };
@@ -562,7 +576,13 @@ export function ExamSimulatorTab({
                           ? onStopAudio()
                           : void onPlaySequence(
                               seqKey,
-                              [qAudio, rec.round.resolvedAnswerAudioZh],
+                              [
+                                { text: qAudio, staticUrl: rec.round.item.questionAudioUrl },
+                                {
+                                  text: rec.round.resolvedAnswerAudioZh,
+                                  staticUrl: rec.round.resolvedAnswerStaticUrl,
+                                },
+                              ],
                               `مراجعة ${idx + 1}`
                             )
                       }
@@ -708,7 +728,7 @@ export function ExamSimulatorTab({
           </button>
 
           <div
-            className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg"
+            className="inline-flex flex-wrap items-center justify-center p-0.5 bg-slate-100 rounded-lg"
             dir="ltr"
             role="group"
             aria-label="سرعة صوت الامتحان"
@@ -718,7 +738,7 @@ export function ExamSimulatorTab({
                 key={s}
                 type="button"
                 onClick={() => onSpeedChange(s)}
-                className={`px-2.5 py-1.5 text-xs font-medium tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2 py-1.5 text-xs font-medium tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   speed === s
                     ? 'bg-white text-[#0F4C81] shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -913,8 +933,14 @@ export function ExamSimulatorTab({
                     : void onPlaySequence(
                         reviewAudioKey,
                         [
-                          currentRound.item.questionAudioZh ?? currentRound.item.questionZh,
-                          currentRound.resolvedAnswerAudioZh,
+                          {
+                            text: currentRound.item.questionAudioZh ?? currentRound.item.questionZh,
+                            staticUrl: currentRound.item.questionAudioUrl,
+                          },
+                          {
+                            text: currentRound.resolvedAnswerAudioZh,
+                            staticUrl: currentRound.resolvedAnswerStaticUrl,
+                          },
                         ],
                         'مراجعة السؤال والإجابة'
                       )
