@@ -81,14 +81,15 @@ export function saveCustomSentences(sentences: CustomStudySentence[]): void {
 export function loadAudioPrefs(): AudioPrefs {
   try {
     const raw = localStorage.getItem(KEYS.AUDIO_PREFS);
-    if (!raw) return { voice: 'Kore', speed: 0.9 };
+    if (!raw) return { voice: 'Aoede', speed: 0.9 };
     const parsed = JSON.parse(raw);
-    const voice: VoiceOption = parsed?.voice === 'Charon' ? 'Charon' : 'Kore';
+    const voice: VoiceOption =
+      parsed?.voice === 'Fenrir' || parsed?.voice === 'Charon' ? 'Fenrir' : 'Aoede';
     const validSpeeds: PlaybackSpeed[] = [0.75, 0.9, 1.0, 1.2];
     const speed: PlaybackSpeed = validSpeeds.includes(parsed?.speed) ? parsed.speed : 0.9;
     return { voice, speed };
   } catch {
-    return { voice: 'Kore', speed: 0.9 };
+    return { voice: 'Aoede', speed: 0.9 };
   }
 }
 

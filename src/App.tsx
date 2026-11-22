@@ -162,6 +162,9 @@ export default function App() {
             setPlayingKey(null);
             setActiveAudioLabel(null);
           },
+          onFallback: (reason) => {
+            setErrorBanner(reason);
+          },
         });
       } catch (err: unknown) {
         setLoadingKey(null);
@@ -170,6 +173,7 @@ export default function App() {
         if (err instanceof Error && err.name === 'NotAllowedError') {
           throw err;
         }
+        console.error('[App Audio Error]', err);
         setErrorBanner(
           err instanceof Error ? err.message : 'تعذر تشغيل الصوت الصيني. يرجى المحاولة مرة أخرى.'
         );
@@ -198,6 +202,9 @@ export default function App() {
             setPlayingKey(null);
             setActiveAudioLabel(null);
           },
+          onFallback: (reason) => {
+            setErrorBanner(reason);
+          },
         });
       } catch (err: unknown) {
         setLoadingKey(null);
@@ -206,6 +213,7 @@ export default function App() {
         if (err instanceof Error && err.name === 'NotAllowedError') {
           throw err;
         }
+        console.error('[App Audio Sequence Error]', err);
         setErrorBanner(
           err instanceof Error ? err.message : 'تعذر تشغيل التسلسل الصوتي. يرجى المحاولة مرة أخرى.'
         );
