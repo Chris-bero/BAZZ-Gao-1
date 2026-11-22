@@ -23,8 +23,8 @@ const FAILOVER_VOICE_MAP: Record<string, string> = {
   Puck: 'Puck',
 };
 
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+function getGeminiClient(overrideApiKey?: string): GoogleGenAI {
+  const apiKey = overrideApiKey?.trim() || process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('MISSING_API_KEY');
   }
@@ -148,17 +148,21 @@ async function callFailoverWithRetry(
   }
 }
 
-async function generateMandarinTts(text: string, voiceName: string): Promise<GeneratedTtsAudio> {
+async function generateMandarinTts(
+  text: string,
+  voiceName: string,
+  overrideApiKey?: string
+): Promise<GeneratedTtsAudio> {
   const cacheKey = `${voiceName}::${text}`;
   const cached = serverAudioCache.get(cacheKey);
   if (cached) {
     return cached;
   }
 
-  const ai = getGeminiClient();
+  const ai = getGeminiClient(overrideApiKey);
 
   // Skip primary temporarily during its 60s free-tier 3-RPM cooldown window
-  if (Date.now() < primaryRateLimitedUntil) {
+  if (!overrideApiKey && Date.now() < primaryRateLimitedUntil) {
     const failoverResult = await callFailoverWithRetry(ai, text, voiceName);
     setServerCache(cacheKey, failoverResult);
     return failoverResult;
@@ -183,7 +187,7 @@ async function generateMandarinTts(text: string, voiceName: string): Promise<Gen
       throw primaryErr;
     }
 
-    if (primaryStatus === 429) {
+    if (primaryStatus === 429 && !overrideApiKey) {
       primaryRateLimitedUntil = Date.now() + 60_000;
     }
 
@@ -204,7 +208,7 @@ async function startServer() {
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, hasServerKey: Boolean(process.env.GEMINI_API_KEY) });
   });
 
   app.post('/api/tts', async (req, res) => {
@@ -212,6 +216,7 @@ async function startServer() {
       const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
       const requestedVoice = typeof req.body?.voice === 'string' ? req.body.voice : 'Aoede';
       const voiceName = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : 'Aoede';
+      const userApiKey = req.header('x-gemini-api-key')?.trim() || undefined;
 
       if (!rawText) {
         res.status(400).json({ error: 'النص الصيني مطلوب لتوليد الصوت.' });
@@ -223,7 +228,7 @@ async function startServer() {
         return;
       }
 
-      const result = await generateMandarinTts(rawText, voiceName);
+      const result = await generateMandarinTts(rawText, voiceName, userApiKey);
 
       res.status(200);
       res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -239,7 +244,8 @@ async function startServer() {
 
       if (message === 'MISSING_API_KEY') {
         res.status(500).json({
-          error: 'مفتاح Gemini API غير متوفر. يرجى التحقق من إعدادات المفاتيح في Settings > Secrets.',
+          error: 'مفتاح Gemini API غير متوفر. يرجى إدخال المفتاح من زر «إعدادات الصوت / API Key».',
+          code: 'MISSING_API_KEY',
           detail: message,
         });
         return;
@@ -247,7 +253,8 @@ async function startServer() {
 
       if (status === 403 || (status === 400 && (message.includes('API_KEY_INVALID') || message.includes('API key')))) {
         res.status(status).json({
-          error: 'تعذر الوصول إلى خدمة الصوت. يرجى التأكد من صحة مفتاح API في Settings > Secrets.',
+          error: 'مفتاح Gemini API غير صالح أو لا يملك صلاحية الوصول. يرجى مراجعته من «إعدادات الصوت / API Key».',
+          code: 'INVALID_API_KEY',
           detail: message,
         });
         return;

@@ -14,7 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ConversationItem } from '../data';
-import { PlaybackSpeed, SPEED_OPTIONS } from '../services/audioEngine';
+import { PlaybackSpeed, SPEED_OPTIONS, unlockAudioPlayback } from '../services/audioEngine';
 import { EditedAnswer } from '../services/storage';
 
 interface ExamSimulatorTabProps {
@@ -200,6 +200,7 @@ export function ExamSimulatorTab({
     const pool = customSource ?? (sourceMode === 'bookmarked' ? bookmarkedItems : items);
     if (pool.length === 0) return;
 
+    unlockAudioPlayback();
     onStopAudio();
     const generated = buildExamRounds(pool, items, editedAnswers);
     autoPlayTriggerRef.current = null;
@@ -244,6 +245,7 @@ export function ExamSimulatorTab({
   };
 
   const handleNext = () => {
+    unlockAudioPlayback();
     onStopAudio();
     if (currentIndex + 1 < rounds.length) {
       setCurrentIndex((prev) => prev + 1);

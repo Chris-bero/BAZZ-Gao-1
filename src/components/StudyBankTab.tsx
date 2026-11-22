@@ -60,12 +60,10 @@ export function StudyBankTab({
   const [globalShowArabic, setGlobalShowArabic] = useState(true);
   const [globalShowAnswer, setGlobalShowAnswer] = useState(true);
 
-  // Per-card visibility overrides (map of cardId -> boolean)
   const [cardPinyinOverrides, setCardPinyinOverrides] = useState<Record<string, boolean>>({});
   const [cardArabicOverrides, setCardArabicOverrides] = useState<Record<string, boolean>>({});
   const [cardAnswerOverrides, setCardAnswerOverrides] = useState<Record<string, boolean>>({});
 
-  // Inline edit state for editable questions (4, 5, 6)
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftZh, setDraftZh] = useState('');
   const [draftPinyin, setDraftPinyin] = useState('');
@@ -76,20 +74,17 @@ export function StudyBankTab({
   const isAnswerVisible = (id: string) => cardAnswerOverrides[id] ?? globalShowAnswer;
 
   const toggleGlobalPinyin = () => {
-    const next = !globalShowPinyin;
-    setGlobalShowPinyin(next);
+    setGlobalShowPinyin((v) => !v);
     setCardPinyinOverrides({});
   };
 
   const toggleGlobalArabic = () => {
-    const next = !globalShowArabic;
-    setGlobalShowArabic(next);
+    setGlobalShowArabic((v) => !v);
     setCardArabicOverrides({});
   };
 
   const toggleGlobalAnswer = () => {
-    const next = !globalShowAnswer;
-    setGlobalShowAnswer(next);
+    setGlobalShowAnswer((v) => !v);
     setCardAnswerOverrides({});
   };
 
@@ -126,15 +121,15 @@ export function StudyBankTab({
   };
 
   return (
-    <div className="space-y-8">
-      {/* Section Intro & Filter Toolbar */}
-      <div className="space-y-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+    <div className="max-w-5xl mx-auto space-y-5">
+      {/* Compact Header, Filter & Self-Test Toolbar */}
+      <div className="space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               بنك الأسئلة والفقرات — BAZZ 1
             </h1>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
               <span>{items.length} سؤال محادثة</span>
               <span aria-hidden="true">·</span>
               <span>{passages.length} فقرة قراءة</span>
@@ -149,111 +144,111 @@ export function StudyBankTab({
             </div>
           </div>
 
-          {/* Filter Segmented Control */}
-          <div className="inline-flex items-center p-1 bg-slate-200/70 rounded-xl self-start md:self-auto">
-            <button
-              type="button"
-              onClick={() => setFilterMode('all')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-                filterMode === 'all'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              الكل ({totalAllCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMode('bookmarked')}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-                filterMode === 'bookmarked'
-                  ? 'bg-white text-amber-800 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-              المهمة فقط ({totalBookmarkedCount})
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Filter Segmented Control */}
+            <div className="inline-flex items-center p-0.5 bg-slate-200/75 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setFilterMode('all')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                  filterMode === 'all'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                الكل ({totalAllCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterMode('bookmarked')}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                  filterMode === 'bookmarked'
+                    ? 'bg-white text-amber-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                المهمة فقط ({totalBookmarkedCount})
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Global Self-Test Toggles */}
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
-          <span className="text-xs font-medium text-slate-500 ml-1 whitespace-nowrap shrink-0">
-            خيارات الاختبار الذاتي:
+        {/* Compact Self-Test Toggles */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500 ml-0.5 whitespace-nowrap shrink-0">
+            الاختبار الذاتي:
           </span>
           <button
             type="button"
             onClick={toggleGlobalPinyin}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               globalShowPinyin
-                ? 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                 : 'bg-[#0F4C81] border-[#0F4C81] text-white hover:bg-[#0c3e6b]'
             }`}
           >
             {globalShowPinyin ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            {globalShowPinyin ? 'إخفاء البينيين (Pinyin)' : 'إظهار البينيين (Pinyin)'}
+            {globalShowPinyin ? 'إخفاء البينيين' : 'إظهار البينيين'}
           </button>
 
           <button
             type="button"
             onClick={toggleGlobalArabic}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               globalShowArabic
-                ? 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                 : 'bg-[#0F4C81] border-[#0F4C81] text-white hover:bg-[#0c3e6b]'
             }`}
           >
             {globalShowArabic ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            {globalShowArabic ? 'إخفاء الترجمة العربية' : 'إظهار الترجمة العربية'}
+            {globalShowArabic ? 'إخفاء الترجمة' : 'إظهار الترجمة'}
           </button>
 
           <button
             type="button"
             onClick={toggleGlobalAnswer}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               globalShowAnswer
-                ? 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                 : 'bg-[#0F4C81] border-[#0F4C81] text-white hover:bg-[#0c3e6b]'
             }`}
           >
             {globalShowAnswer ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            {globalShowAnswer ? 'إخفاء الإجابات للمراجعة' : 'إظهار الإجابات'}
+            {globalShowAnswer ? 'إخفاء الإجابات' : 'إظهار الإجابات'}
           </button>
         </div>
       </div>
 
       {/* Empty Bookmarked State */}
       {filterMode === 'bookmarked' && totalBookmarkedCount === 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-          <Bookmark className="w-8 h-8 text-slate-300 mx-auto" />
-          <h2 className="text-lg font-semibold text-slate-800">لا توجد عناصر مميزة بنجمة حالياً</h2>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
+        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-2.5">
+          <Bookmark className="w-7 h-7 text-slate-300 mx-auto" />
+          <h2 className="text-base font-semibold text-slate-800">لا توجد عناصر مميزة بنجمة حالياً</h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
             اضغط على أيقونة النجمة بجانب أي سؤال أو فقرة لحفظها هنا ومراجعتها بسرعة قبل الامتحان.
           </p>
           <button
             type="button"
             onClick={() => setFilterMode('all')}
-            className="mt-2 px-4 py-2 text-sm font-medium text-white bg-[#0F4C81] rounded-lg hover:bg-[#0c3e6b] transition-colors"
+            className="mt-1 px-4 py-1.5 text-xs font-medium text-white bg-[#0F4C81] rounded-lg hover:bg-[#0c3e6b] transition-colors"
           >
             عرض جميع الأسئلة
           </button>
         </div>
       )}
 
-      {/* Section A: Conversation Q&A */}
+      {/* Section A: Compact Single-Column Horizontal Rows */}
       {filteredItems.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-baseline justify-between border-b border-slate-200 pb-2.5">
-            <h2 className="text-lg font-semibold text-slate-900">
-              القسم الأول: أسئلة المحادثة
-            </h2>
+        <section className="space-y-2.5">
+          <div className="flex items-baseline justify-between border-b border-slate-200 pb-1.5">
+            <h2 className="text-sm font-semibold text-slate-900">القسم الأول: أسئلة المحادثة</h2>
             <span className="text-xs text-slate-500 tabular-nums">
               {filteredItems.length} من {items.length}
             </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="flex flex-col gap-2.5">
             {filteredItems.map((item) => {
               const isBookmarked = bookmarks.has(item.id);
               const edited = editedAnswers[item.id];
@@ -277,71 +272,26 @@ export function StudyBankTab({
               return (
                 <article
                   key={item.id}
-                  className={`bg-white border rounded-xl p-5 flex flex-col justify-between gap-4 transition-colors ${
-                    isBookmarked ? 'border-amber-300/90' : 'border-slate-200/90'
+                  className={`flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 md:gap-4 p-3.5 rounded-xl border bg-white transition-colors ${
+                    isBookmarked
+                      ? 'border-amber-300/90 hover:border-amber-400'
+                      : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  {/* Top Bar: Index + Per-Card Toggles + Bookmark */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                      <span className="font-semibold text-slate-900 tabular-nums">
+                  {/* Right Side: Index, Bookmark Star & Quick Pinyin/Arabic Toggles */}
+                  <div className="flex items-center justify-between md:justify-start gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold tabular-nums flex items-center justify-center shrink-0">
                         {String(item.number).padStart(2, '0')}
                       </span>
-                      {item.editable && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>إجابة قابلة للتعديل</span>
-                        </>
-                      )}
-                      {isBookmarked && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-amber-700 font-medium">مهم للامتحان</span>
-                        </>
-                      )}
-                    </div>
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCardPinyinOverrides((prev) => ({
-                            ...prev,
-                            [item.id]: !showPinyin,
-                          }))
-                        }
-                        title={showPinyin ? 'إخفاء البينيين لهذا السؤال' : 'إظهار البينيين لهذا السؤال'}
-                        className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                          showPinyin
-                            ? 'text-slate-600 hover:bg-slate-100'
-                            : 'text-[#0F4C81] bg-[#0F4C81]/10'
-                        }`}
-                      >
-                        Pinyin
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCardArabicOverrides((prev) => ({
-                            ...prev,
-                            [item.id]: !showArabic,
-                          }))
-                        }
-                        title={showArabic ? 'إخفاء الترجمة لهذا السؤال' : 'إظهار الترجمة لهذا السؤال'}
-                        className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                          showArabic
-                            ? 'text-slate-600 hover:bg-slate-100'
-                            : 'text-[#0F4C81] bg-[#0F4C81]/10'
-                        }`}
-                      >
-                        عربي
-                      </button>
                       <button
                         type="button"
                         onClick={() => onToggleBookmark(item.id)}
+                        title={isBookmarked ? 'إزالة من الأسئلة المهمة' : 'تمييز بنجمة للامتحان'}
                         aria-label={isBookmarked ? 'إزالة من الأسئلة المهمة' : 'إضافة للأسئلة المهمة'}
                         aria-pressed={isBookmarked}
-                        className={`p-2 rounded-lg transition-colors ${
+                        className={`p-1.5 rounded-lg transition-colors ${
                           isBookmarked
                             ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
                             : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100'
@@ -350,184 +300,115 @@ export function StudyBankTab({
                         <Star className={`w-4 h-4 ${isBookmarked ? 'fill-amber-500' : ''}`} />
                       </button>
                     </div>
-                  </div>
 
-                  {/* Question Section */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1 flex-1 min-w-0">
-                        <p className="text-xs font-medium text-slate-400">السؤال</p>
-                        <p
-                          className="font-zh text-2xl font-medium text-slate-900 leading-snug tracking-wide"
-                          dir="ltr"
-                          style={{ textAlign: 'right' }}
-                        >
-                          {item.questionZh}
-                        </p>
-                        {showPinyin && (
-                          <p
-                            className="font-pinyin text-sm text-slate-500 leading-relaxed"
-                            dir="ltr"
-                            style={{ textAlign: 'right' }}
-                          >
-                            {item.questionPinyin}
-                          </p>
-                        )}
-                        {showArabic && (
-                          <p className="text-sm text-slate-700 leading-relaxed">{item.questionAr}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() =>
-                          playingKey === qPlayKey
-                            ? onStopAudio()
-                            : onPlayText(qPlayKey, questionAudioZh, item.questionZh)
+                          setCardPinyinOverrides((prev) => ({ ...prev, [item.id]: !showPinyin }))
                         }
-                        disabled={loadingKey === qPlayKey}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                          playingKey === qPlayKey
-                            ? 'bg-[#0F4C81] text-white'
-                            : 'bg-slate-100 text-slate-800 hover:bg-slate-200/80'
+                        title={showPinyin ? 'إخفاء البينيين لهذا السطر' : 'إظهار البينيين لهذا السطر'}
+                        className={`w-6 h-6 text-[11px] font-semibold rounded-md transition-colors flex items-center justify-center ${
+                          showPinyin
+                            ? 'text-slate-500 hover:bg-slate-100'
+                            : 'text-[#0F4C81] bg-[#0F4C81]/10'
                         }`}
                       >
-                        {loadingKey === qPlayKey ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : playingKey === qPlayKey ? (
-                          <Square className="w-3 h-3 fill-current" />
-                        ) : (
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                        )}
-                        استماع للسؤال
+                        P
                       </button>
-
                       <button
                         type="button"
                         onClick={() =>
-                          onDownloadAudio(
-                            qDlKey,
-                            questionAudioZh,
-                            `BAZZ_Q${String(item.number).padStart(2, '0')}_${questionAudioZh}`
-                          )
+                          setCardArabicOverrides((prev) => ({ ...prev, [item.id]: !showArabic }))
                         }
-                        disabled={downloadingKey === qDlKey}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                        title="تحميل صوت السؤال بصيغة WAV"
+                        title={showArabic ? 'إخفاء الترجمة لهذا السطر' : 'إظهار الترجمة لهذا السطر'}
+                        className={`w-6 h-6 text-[11px] font-semibold rounded-md transition-colors flex items-center justify-center ${
+                          showArabic
+                            ? 'text-slate-500 hover:bg-slate-100'
+                            : 'text-[#0F4C81] bg-[#0F4C81]/10'
+                        }`}
                       >
-                        {downloadingKey === qDlKey ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Download className="w-3.5 h-3.5" />
-                        )}
-                        تحميل
+                        ع
                       </button>
                     </div>
                   </div>
 
-                  {/* Subtle Hairline Divider */}
-                  <hr className="border-slate-100" />
+                  {/* Center-Right: Question Block */}
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <p
+                      className="font-zh text-xl font-bold text-slate-900 leading-snug"
+                      dir="ltr"
+                      style={{ textAlign: 'right' }}
+                    >
+                      {item.questionZh}
+                    </p>
+                    {showPinyin && (
+                      <p
+                        className="font-pinyin text-xs text-slate-500 leading-tight"
+                        dir="ltr"
+                        style={{ textAlign: 'right' }}
+                      >
+                        {item.questionPinyin}
+                      </p>
+                    )}
+                    {showArabic && (
+                      <p className="text-xs text-slate-600 leading-tight">{item.questionAr}</p>
+                    )}
+                  </div>
 
-                  {/* Answer Section */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-400">الإجابة النموذجية</span>
-                      <div className="flex items-center gap-1.5">
-                        {!showAnswer && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCardAnswerOverrides((prev) => ({ ...prev, [item.id]: true }))
-                            }
-                            className="text-xs font-medium text-[#0F4C81] hover:underline whitespace-nowrap shrink-0"
-                          >
-                            كشف الإجابة
-                          </button>
-                        )}
-                        {item.editable && !isEditingThis && (
-                          <button
-                            type="button"
-                            onClick={() => startEditing(item)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 hover:text-[#0F4C81] hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap shrink-0"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            تعديل
-                          </button>
-                        )}
-                        {item.editable && edited && !isEditingThis && (
-                          <button
-                            type="button"
-                            onClick={() => onResetEditedAnswer(item.id)}
-                            title="استعادة الإجابة الأصلية"
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap shrink-0"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            استعادة
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
+                  {/* Center-Left: Compact Answer Box */}
+                  <div className="bg-slate-50 px-3 py-2 rounded-lg md:w-[250px] lg:w-[290px] shrink-0">
                     {isEditingThis ? (
-                      <div className="space-y-2.5 pt-1">
-                        <div>
-                          <label className="block text-xs text-slate-500 mb-1">الإجابة بالصينية (Hanzi)</label>
+                      <div className="space-y-1.5">
+                        <input
+                          type="text"
+                          value={draftZh}
+                          onChange={(e) => setDraftZh(e.target.value)}
+                          dir="ltr"
+                          placeholder="الإجابة بالصينية..."
+                          className="w-full px-2 py-1 text-sm font-zh bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0F4C81]"
+                        />
+                        <div className="grid grid-cols-2 gap-1.5">
                           <input
                             type="text"
-                            value={draftZh}
-                            onChange={(e) => setDraftZh(e.target.value)}
+                            value={draftPinyin}
+                            onChange={(e) => setDraftPinyin(e.target.value)}
                             dir="ltr"
-                            className="w-full px-3 py-2 text-base font-zh bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-[#0F4C81] focus:bg-white"
-                            placeholder="اكتب إجابتك بالصينية..."
+                            placeholder="Pinyin"
+                            className="w-full px-2 py-1 text-xs font-pinyin bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0F4C81]"
+                          />
+                          <input
+                            type="text"
+                            value={draftAr}
+                            onChange={(e) => setDraftAr(e.target.value)}
+                            placeholder="الترجمة"
+                            className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0F4C81]"
                           />
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="block text-xs text-slate-500 mb-1">البينيين (اختياري)</label>
-                            <input
-                              type="text"
-                              value={draftPinyin}
-                              onChange={(e) => setDraftPinyin(e.target.value)}
-                              dir="ltr"
-                              className="w-full px-3 py-1.5 text-sm font-pinyin bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-[#0F4C81] focus:bg-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs text-slate-500 mb-1">الترجمة العربية (اختياري)</label>
-                            <input
-                              type="text"
-                              value={draftAr}
-                              onChange={(e) => setDraftAr(e.target.value)}
-                              className="w-full px-3 py-1.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-[#0F4C81] focus:bg-white"
-                            />
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 pt-1">
+                        <div className="flex items-center gap-1.5 pt-0.5">
                           <button
                             type="button"
                             onClick={() => commitEdit(item)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#0F4C81] hover:bg-[#0c3e6b] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-white bg-[#0F4C81] hover:bg-[#0c3e6b] rounded-md"
                           >
-                            <Check className="w-3.5 h-3.5" />
-                            حفظ الإجابة
+                            <Check className="w-3 h-3" />
+                            حفظ
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingId(null)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200/70 rounded-md"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-3 h-3" />
                             إلغاء
                           </button>
                         </div>
                       </div>
                     ) : showAnswer ? (
-                      <>
-                        <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-0.5 flex-1 min-w-0">
                           <p
-                            className="font-zh text-xl font-medium text-[#0F4C81] leading-snug"
+                            className="font-zh text-base font-semibold text-[#0F4C81] leading-snug"
                             dir="ltr"
                             style={{ textAlign: 'right' }}
                           >
@@ -535,7 +416,7 @@ export function StudyBankTab({
                           </p>
                           {showPinyin && answerPinyin && (
                             <p
-                              className="font-pinyin text-sm text-slate-500"
+                              className="font-pinyin text-xs text-slate-500 leading-tight"
                               dir="ltr"
                               style={{ textAlign: 'right' }}
                             >
@@ -543,90 +424,176 @@ export function StudyBankTab({
                             </p>
                           )}
                           {showArabic && answerAr && (
-                            <p className="text-sm text-slate-600">{answerAr}</p>
+                            <p className="text-xs text-slate-600 leading-tight">{answerAr}</p>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                        {item.editable && (
+                          <div className="flex items-center gap-0.5 shrink-0">
                             <button
                               type="button"
-                              onClick={() =>
-                                playingKey === aPlayKey
-                                  ? onStopAudio()
-                                  : onPlayText(aPlayKey, answerAudioZh, answerZh)
-                              }
-                              disabled={loadingKey === aPlayKey}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                                playingKey === aPlayKey
-                                  ? 'bg-[#0F4C81] text-white'
-                                  : 'bg-[#0F4C81]/10 text-[#0F4C81] hover:bg-[#0F4C81]/15'
-                              }`}
+                              onClick={() => startEditing(item)}
+                              title="تعديل إجابتك الشخصية"
+                              aria-label="تعديل الإجابة"
+                              className="p-1 text-slate-400 hover:text-[#0F4C81] hover:bg-white rounded-md transition-colors"
                             >
-                              {loadingKey === aPlayKey ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : playingKey === aPlayKey ? (
-                                <Square className="w-3 h-3 fill-current" />
-                              ) : (
-                                <Play className="w-3.5 h-3.5 fill-current" />
-                              )}
-                              استماع للإجابة
+                              <Pencil className="w-3.5 h-3.5" />
                             </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onDownloadAudio(
-                                  aDlKey,
-                                  answerAudioZh,
-                                  `BAZZ_A${String(item.number).padStart(2, '0')}_${answerZh}`
-                                )
-                              }
-                              disabled={downloadingKey === aDlKey}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                              title="تحميل صوت الإجابة بصيغة WAV"
-                            >
-                              {downloadingKey === aDlKey ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Download className="w-3.5 h-3.5" />
-                              )}
-                              تحميل
-                            </button>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              playingKey === qaPlayKey
-                                ? onStopAudio()
-                                : onPlaySequence(
-                                    qaPlayKey,
-                                    [questionAudioZh, answerAudioZh],
-                                    `محادثة ${item.number}`
-                                  )
-                            }
-                            disabled={loadingKey === qaPlayKey}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                              playingKey === qaPlayKey
-                                ? 'bg-slate-900 text-white'
-                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                            }`}
-                          >
-                            {loadingKey === qaPlayKey ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Volume2 className="w-3.5 h-3.5" />
+                            {edited && (
+                              <button
+                                type="button"
+                                onClick={() => onResetEditedAnswer(item.id)}
+                                title="استعادة الإجابة الأصلية"
+                                aria-label="استعادة الإجابة الأصلية"
+                                className="p-1 text-slate-400 hover:text-slate-700 hover:bg-white rounded-md transition-colors"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              </button>
                             )}
-                            سؤال + إجابة
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="py-3 text-sm text-slate-400">
-                        الإجابة مخفية للاختبار الذاتي — حاول الرد بصوتك ثم اضغط «كشف الإجابة».
+                          </div>
+                        )}
                       </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCardAnswerOverrides((prev) => ({ ...prev, [item.id]: true }))
+                        }
+                        className="w-full py-1 text-xs font-medium text-[#0F4C81] hover:underline text-center"
+                      >
+                        اضغط لكشف الإجابة
+                      </button>
                     )}
+                  </div>
+
+                  {/* Left Side: Compact Icon Action Bar */}
+                  <div className="flex items-center justify-end md:justify-start gap-1 shrink-0 pt-1 md:pt-0 border-t md:border-t-0 border-slate-100">
+                    {/* Play Question (▶ س) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        playingKey === qPlayKey
+                          ? onStopAudio()
+                          : onPlayText(qPlayKey, questionAudioZh, item.questionZh)
+                      }
+                      disabled={loadingKey === qPlayKey}
+                      title="استماع للسؤال"
+                      aria-label="استماع للسؤال"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                        playingKey === qPlayKey
+                          ? 'bg-[#0F4C81] text-white'
+                          : 'bg-slate-100 text-slate-800 hover:bg-slate-200/80'
+                      }`}
+                    >
+                      {loadingKey === qPlayKey ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : playingKey === qPlayKey ? (
+                        <Square className="w-3 h-3 fill-current" />
+                      ) : (
+                        <Play className="w-3 h-3 fill-current" />
+                      )}
+                      <span>س</span>
+                    </button>
+
+                    {/* Download Question (⬇) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onDownloadAudio(
+                          qDlKey,
+                          questionAudioZh,
+                          `BAZZ_Q${String(item.number).padStart(2, '0')}_${questionAudioZh}`
+                        )
+                      }
+                      disabled={downloadingKey === qDlKey}
+                      title="تحميل صوت السؤال (WAV)"
+                      aria-label="تحميل صوت السؤال"
+                      className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                    >
+                      {downloadingKey === qDlKey ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    {/* Play Answer (▶ ج) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        playingKey === aPlayKey
+                          ? onStopAudio()
+                          : onPlayText(aPlayKey, answerAudioZh, answerZh)
+                      }
+                      disabled={loadingKey === aPlayKey}
+                      title="استماع للإجابة"
+                      aria-label="استماع للإجابة"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                        playingKey === aPlayKey
+                          ? 'bg-[#0F4C81] text-white'
+                          : 'bg-[#0F4C81]/10 text-[#0F4C81] hover:bg-[#0F4C81]/20'
+                      }`}
+                    >
+                      {loadingKey === aPlayKey ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : playingKey === aPlayKey ? (
+                        <Square className="w-3 h-3 fill-current" />
+                      ) : (
+                        <Play className="w-3 h-3 fill-current" />
+                      )}
+                      <span>ج</span>
+                    </button>
+
+                    {/* Download Answer (⬇) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onDownloadAudio(
+                          aDlKey,
+                          answerAudioZh,
+                          `BAZZ_A${String(item.number).padStart(2, '0')}_${answerZh}`
+                        )
+                      }
+                      disabled={downloadingKey === aDlKey}
+                      title="تحميل صوت الإجابة (WAV)"
+                      aria-label="تحميل صوت الإجابة"
+                      className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                    >
+                      {downloadingKey === aDlKey ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    {/* Play Full Q&A (🔊 الكل) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        playingKey === qaPlayKey
+                          ? onStopAudio()
+                          : onPlaySequence(
+                              qaPlayKey,
+                              [questionAudioZh, answerAudioZh],
+                              `محادثة ${item.number}`
+                            )
+                      }
+                      disabled={loadingKey === qaPlayKey}
+                      title="تشغيل السؤال ثم الإجابة"
+                      aria-label="تشغيل السؤال والإجابة"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                        playingKey === qaPlayKey
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-700 bg-slate-100 hover:bg-slate-200/80'
+                      }`}
+                    >
+                      {loadingKey === qaPlayKey ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>الكل</span>
+                    </button>
                   </div>
                 </article>
               );
@@ -635,15 +602,15 @@ export function StudyBankTab({
         </section>
       )}
 
-      {/* Section B: Reading Passages */}
+      {/* Section B: Compact Reading Passages */}
       {filteredPassages.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-baseline justify-between border-b border-slate-200 pb-2.5">
-            <h2 className="text-lg font-semibold text-slate-900">القسم الثاني: فقرات القراءة</h2>
+        <section className="space-y-2.5">
+          <div className="flex items-baseline justify-between border-b border-slate-200 pb-1.5">
+            <h2 className="text-sm font-semibold text-slate-900">القسم الثاني: فقرات القراءة</h2>
             <span className="text-xs text-slate-500">اضغط على أي جملة للاستماع إليها منفردة</span>
           </div>
 
-          <div className="space-y-5">
+          <div className="flex flex-col gap-2.5">
             {filteredPassages.map((passage) => {
               const isBookmarked = bookmarks.has(passage.id);
               const fullPlayKey = `${passage.id}-full`;
@@ -654,21 +621,19 @@ export function StudyBankTab({
               return (
                 <article
                   key={passage.id}
-                  className={`bg-white border rounded-xl p-6 space-y-5 ${
-                    isBookmarked ? 'border-amber-300/90' : 'border-slate-200/90'
+                  className={`bg-white border rounded-xl p-4 sm:p-5 space-y-3 ${
+                    isBookmarked ? 'border-amber-300/90' : 'border-slate-200'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2.5">
-                        <h3 className="font-zh text-xl font-semibold text-slate-900" dir="ltr">
-                          {passage.titleZh} ({passage.titleEn})
-                        </h3>
-                        <span className="text-sm text-slate-500">— {passage.titleAr}</span>
-                      </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-zh text-lg font-bold text-slate-900" dir="ltr">
+                        {passage.titleZh} ({passage.titleEn})
+                      </h3>
+                      <span className="text-xs text-slate-500">— {passage.titleAr}</span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -677,11 +642,7 @@ export function StudyBankTab({
                             : onPlayText(fullPlayKey, passage.textZh, passage.titleZh)
                         }
                         disabled={loadingKey === fullPlayKey}
-                        className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                          playingKey === fullPlayKey
-                            ? 'bg-[#0F4C81] text-white'
-                            : 'bg-[#0F4C81] text-white hover:bg-[#0c3e6b]'
-                        }`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0F4C81] hover:bg-[#0c3e6b] rounded-lg transition-colors whitespace-nowrap shrink-0"
                       >
                         {loadingKey === fullPlayKey ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -690,7 +651,7 @@ export function StudyBankTab({
                         ) : (
                           <Play className="w-3.5 h-3.5 fill-current" />
                         )}
-                        {playingKey === fullPlayKey ? 'إيقاف الفقرة' : 'استماع للفقرة كاملة'}
+                        {playingKey === fullPlayKey ? 'إيقاف' : 'استماع للفقرة'}
                       </button>
 
                       <button
@@ -699,14 +660,15 @@ export function StudyBankTab({
                           onDownloadAudio(fullDlKey, passage.textZh, `BAZZ_Reading_${passage.titleZh}`)
                         }
                         disabled={downloadingKey === fullDlKey}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                        title="تحميل صوت الفقرة (WAV)"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors whitespace-nowrap shrink-0"
                       >
                         {downloadingKey === fullDlKey ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         ) : (
                           <Download className="w-3.5 h-3.5" />
                         )}
-                        تحميل الصوت
+                        تحميل
                       </button>
 
                       <button
@@ -714,13 +676,14 @@ export function StudyBankTab({
                         onClick={() =>
                           setCardPinyinOverrides((prev) => ({ ...prev, [passage.id]: !showPinyin }))
                         }
-                        className={`px-2.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                        title="إظهار/إخفاء البينيين"
+                        className={`w-7 h-7 text-xs font-semibold rounded-lg transition-colors ${
                           showPinyin
                             ? 'text-slate-600 hover:bg-slate-100'
                             : 'text-[#0F4C81] bg-[#0F4C81]/10'
                         }`}
                       >
-                        Pinyin
+                        P
                       </button>
 
                       <button
@@ -728,13 +691,14 @@ export function StudyBankTab({
                         onClick={() =>
                           setCardArabicOverrides((prev) => ({ ...prev, [passage.id]: !showArabic }))
                         }
-                        className={`px-2.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                        title="إظهار/إخفاء الترجمة"
+                        className={`w-7 h-7 text-xs font-semibold rounded-lg transition-colors ${
                           showArabic
                             ? 'text-slate-600 hover:bg-slate-100'
                             : 'text-[#0F4C81] bg-[#0F4C81]/10'
                         }`}
                       >
-                        عربي
+                        ع
                       </button>
 
                       <button
@@ -742,7 +706,7 @@ export function StudyBankTab({
                         onClick={() => onToggleBookmark(passage.id)}
                         aria-label={isBookmarked ? 'إزالة من المهمة' : 'إضافة للمهمة'}
                         aria-pressed={isBookmarked}
-                        className={`p-2 rounded-lg transition-colors ${
+                        className={`p-1.5 rounded-lg transition-colors ${
                           isBookmarked
                             ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
                             : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100'
@@ -753,8 +717,11 @@ export function StudyBankTab({
                     </div>
                   </div>
 
-                  {/* Interactive Hanzi Paragraph */}
-                  <div className="leading-[2.3] font-zh text-2xl sm:text-[26px] text-slate-900" dir="ltr" style={{ textAlign: 'right' }}>
+                  <div
+                    className="leading-[2.1] font-zh text-xl sm:text-2xl text-slate-900"
+                    dir="ltr"
+                    style={{ textAlign: 'right' }}
+                  >
                     {passage.sentences.map((sentence) => {
                       const sKey = `${passage.id}-${sentence.id}`;
                       const isSentencePlaying = playingKey === sKey;
@@ -783,20 +750,23 @@ export function StudyBankTab({
                     })}
                   </div>
 
-                  {(showPinyin || showArabic) && <hr className="border-slate-100" />}
-
-                  {showPinyin && (
-                    <p
-                      className="font-pinyin text-base text-slate-600 leading-relaxed"
-                      dir="ltr"
-                      style={{ textAlign: 'right' }}
-                    >
-                      {passage.pinyin}
-                    </p>
-                  )}
-
-                  {showArabic && (
-                    <p className="text-base text-slate-700 leading-relaxed">{passage.arabic}</p>
+                  {(showPinyin || showArabic) && (
+                    <div className="pt-2 border-t border-slate-100 space-y-1">
+                      {showPinyin && (
+                        <p
+                          className="font-pinyin text-xs sm:text-sm text-slate-500 leading-relaxed"
+                          dir="ltr"
+                          style={{ textAlign: 'right' }}
+                        >
+                          {passage.pinyin}
+                        </p>
+                      )}
+                      {showArabic && (
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          {passage.arabic}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </article>
               );
@@ -805,15 +775,15 @@ export function StudyBankTab({
         </section>
       )}
 
-      {/* Section C: Saved Custom Sentences from Tab 3 */}
+      {/* Section C: Compact Saved Custom Sentences */}
       {filteredCustom.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-baseline justify-between border-b border-slate-200 pb-2.5">
-            <h2 className="text-lg font-semibold text-slate-900">القسم الثالث: الجمل المخصصة المحفوظة</h2>
+        <section className="space-y-2.5">
+          <div className="flex items-baseline justify-between border-b border-slate-200 pb-1.5">
+            <h2 className="text-sm font-semibold text-slate-900">القسم الثالث: الجمل المخصصة المحفوظة</h2>
             <span className="text-xs text-slate-500 tabular-nums">{filteredCustom.length} جملة</span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="flex flex-col gap-2.5">
             {filteredCustom.map((sentence, idx) => {
               const isBookmarked = bookmarks.has(sentence.id);
               const playKey = `custom-${sentence.id}`;
@@ -824,63 +794,51 @@ export function StudyBankTab({
               return (
                 <article
                   key={sentence.id}
-                  className={`bg-white border rounded-xl p-5 space-y-3 ${
-                    isBookmarked ? 'border-amber-300/90' : 'border-slate-200/90'
+                  className={`flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-3.5 rounded-xl border bg-white hover:border-slate-300 transition-colors ${
+                    isBookmarked ? 'border-amber-300/90' : 'border-slate-200'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                      <span className="font-semibold text-slate-900 tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>جملة مخصصة</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onToggleBookmark(sentence.id)}
-                        aria-label={isBookmarked ? 'إزالة من المهمة' : 'إضافة للمهمة'}
-                        className={`p-2 rounded-lg transition-colors ${
-                          isBookmarked
-                            ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
-                            : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100'
-                        }`}
-                      >
-                        <Star className={`w-4 h-4 ${isBookmarked ? 'fill-amber-500' : ''}`} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteCustomSentence(sentence.id)}
-                        aria-label="حذف الجملة"
-                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold tabular-nums flex items-center justify-center">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onToggleBookmark(sentence.id)}
+                      aria-label={isBookmarked ? 'إزالة من المهمة' : 'إضافة للمهمة'}
+                      className={`p-1.5 rounded-lg transition-colors ${
+                        isBookmarked
+                          ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
+                          : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Star className={`w-4 h-4 ${isBookmarked ? 'fill-amber-500' : ''}`} />
+                    </button>
                   </div>
 
-                  <p
-                    className="font-zh text-2xl font-medium text-slate-900 leading-snug"
-                    dir="ltr"
-                    style={{ textAlign: 'right' }}
-                  >
-                    {sentence.zh}
-                  </p>
-                  {showPinyin && sentence.pinyin && (
+                  <div className="flex-1 min-w-0 space-y-0.5">
                     <p
-                      className="font-pinyin text-sm text-slate-500"
+                      className="font-zh text-xl font-bold text-slate-900 leading-snug"
                       dir="ltr"
                       style={{ textAlign: 'right' }}
                     >
-                      {sentence.pinyin}
+                      {sentence.zh}
                     </p>
-                  )}
-                  {showArabic && sentence.ar && (
-                    <p className="text-sm text-slate-700">{sentence.ar}</p>
-                  )}
+                    {showPinyin && sentence.pinyin && (
+                      <p
+                        className="font-pinyin text-xs text-slate-500 leading-tight"
+                        dir="ltr"
+                        style={{ textAlign: 'right' }}
+                      >
+                        {sentence.pinyin}
+                      </p>
+                    )}
+                    {showArabic && sentence.ar && (
+                      <p className="text-xs text-slate-600 leading-tight">{sentence.ar}</p>
+                    )}
+                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -889,7 +847,8 @@ export function StudyBankTab({
                           : onPlayText(playKey, sentence.zh, sentence.zh)
                       }
                       disabled={loadingKey === playKey}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                      title="استماع"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                         playingKey === playKey
                           ? 'bg-[#0F4C81] text-white'
                           : 'bg-slate-100 text-slate-800 hover:bg-slate-200/80'
@@ -900,23 +859,33 @@ export function StudyBankTab({
                       ) : playingKey === playKey ? (
                         <Square className="w-3 h-3 fill-current" />
                       ) : (
-                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <Play className="w-3 h-3 fill-current" />
                       )}
-                      استماع
+                      <span>استماع</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onDownloadAudio(dlKey, sentence.zh, `BAZZ_Custom_${sentence.zh}`)}
                       disabled={downloadingKey === dlKey}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                      title="تحميل WAV"
+                      className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
                     >
                       {downloadingKey === dlKey ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <Download className="w-3.5 h-3.5" />
                       )}
-                      تحميل WAV
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onDeleteCustomSentence(sentence.id)}
+                      title="حذف الجملة"
+                      aria-label="حذف الجملة"
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </article>

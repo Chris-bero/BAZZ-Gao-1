@@ -28,6 +28,9 @@ export default defineConfig(() => {
         },
       },
     ],
+    define: {
+      'process.env.API_KEY': JSON.stringify(process.env.API_KEY || ''),
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

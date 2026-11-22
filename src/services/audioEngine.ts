@@ -8,13 +8,137 @@ export const VOICE_OPTIONS: { id: VoiceOption; labelAr: string; labelEn: string 
 
 export const SPEED_OPTIONS: PlaybackSpeed[] = [0.75, 0.9, 1.0, 1.2];
 
+export const GEMINI_API_KEY_STORAGE_KEY = 'GEMINI_API_KEY';
+
 const DB_NAME = 'bazz_mandarin_audio_cache_v2';
 const STORE_NAME = 'audio_clips';
+const DIRECT_FAILOVER_VOICE_MAP: Record<VoiceOption, string> = {
+  Aoede: 'Kore',
+  Fenrir: 'Fenrir',
+};
+
+// Tiny valid 1-sample silent WAV used to unlock HTMLAudioElement synchronously inside user click gestures
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
 
 const memoryCache = new Map<string, Blob>();
 const inFlightRequests = new Map<string, Promise<Blob>>();
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
+
+/**
+ * Resolves a client-side Gemini API key in exact priority order:
+ * 1. localStorage.getItem('GEMINI_API_KEY')
+ * 2. import.meta.env.VITE_GEMINI_API_KEY
+ * 3. process.env.API_KEY (safely defined via vite.config.ts)
+ */
+export function resolveClientGeminiApiKey(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim();
+      if (stored) return stored;
+    }
+  } catch {
+    // Ignore restricted storage environments
+  }
+
+  try {
+    const viteKey = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env
+      ?.VITE_GEMINI_API_KEY?.trim();
+    if (viteKey) return viteKey;
+  } catch {
+    // Ignore
+  }
+
+  try {
+    const procKey = typeof process !== 'undefined' ? process.env?.API_KEY?.trim() : '';
+    if (procKey) return procKey;
+  } catch {
+    // Ignore
+  }
+
+  return '';
+}
+
+export function getSavedLocalApiKey(): string {
+  try {
+    return localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveLocalApiKey(key: string): void {
+  try {
+    const cleaned = key.trim();
+    if (cleaned) {
+      localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, cleaned);
+    } else {
+      localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function isRunningInExternalBrowser(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.self === window.top;
+  } catch {
+    return false;
+  }
+}
+
+// Shared AudioContext & unlocked HTMLAudioElement for reliable Chrome/Edge/Safari external tab playback
+let sharedAudioContext: AudioContext | null = null;
+let sharedAudioElement: HTMLAudioElement | null = null;
+
+/**
+ * Call synchronously inside user click event handlers BEFORE any async fetch()
+ * so Chrome, Edge, and Safari/iOS keep audio playback unlocked after async TTS generation.
+ */
+export function unlockAudioPlayback(): void {
+  if (typeof window === 'undefined') return;
+
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AudioCtx) {
+      if (!sharedAudioContext) {
+        sharedAudioContext = new AudioCtx();
+      }
+      if (sharedAudioContext.state === 'suspended') {
+        void sharedAudioContext.resume().catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore AudioContext errors
+  }
+
+  try {
+    if (!sharedAudioElement) {
+      sharedAudioElement = new Audio();
+      sharedAudioElement.preload = 'auto';
+    }
+    // Prime element synchronously within the user gesture only if idle
+    if (sharedAudioElement.paused && !sharedAudioElement.src) {
+      sharedAudioElement.src = SILENT_WAV_DATA_URI;
+      const playPromise = sharedAudioElement.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (sharedAudioElement && sharedAudioElement.src === SILENT_WAV_DATA_URI) {
+              sharedAudioElement.pause();
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore priming errors
+  }
+}
 
 function openAudioDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') {
@@ -56,11 +180,7 @@ async function readFromIndexedDb(key: string): Promise<Blob | null> {
       const req = store.get(key);
       req.onsuccess = () => {
         const result = req.result;
-        if (result instanceof Blob) {
-          resolve(result);
-        } else {
-          resolve(null);
-        }
+        resolve(result instanceof Blob ? result : null);
       };
       req.onerror = () => resolve(null);
     } catch {
@@ -90,6 +210,16 @@ function writeAsciiString(view: DataView, offset: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
     view.setUint8(offset + i, str.charCodeAt(i));
   }
+}
+
+function parseSampleRate(mimeType?: string): number {
+  if (!mimeType) return 24000;
+  const match = mimeType.match(/rate=(\d+)/i);
+  if (match) {
+    const parsed = Number(match[1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 24000;
 }
 
 /**
@@ -135,7 +265,7 @@ export function pcmToWavBlob(base64Pcm: string, sampleRate = 24000): Blob {
 
   // fmt sub-chunk
   writeAsciiString(view, 12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM subchunk1 size
+  view.setUint32(16, 16, true);
   view.setUint16(20, 1, true); // AudioFormat = 1 (Linear PCM)
   view.setUint16(22, numChannels, true);
   view.setUint32(24, sampleRate, true);
@@ -152,15 +282,101 @@ export function pcmToWavBlob(base64Pcm: string, sampleRate = 24000): Blob {
   return new Blob([wavBuffer], { type: 'audio/wav' });
 }
 
-export async function isAudioCached(text: string, voice: VoiceOption): Promise<boolean> {
-  const key = makeCacheKey(text, voice);
-  if (memoryCache.has(key)) return true;
-  const dbBlob = await readFromIndexedDb(key);
-  if (dbBlob) {
-    memoryCache.set(key, dbBlob);
-    return true;
+class TtsApiError extends Error {
+  code?: string;
+  status?: number;
+  constructor(message: string, opts?: { code?: string; status?: number }) {
+    super(message);
+    this.code = opts?.code;
+    this.status = opts?.status;
   }
-  return false;
+}
+
+async function fetchDirectGeminiTts(text: string, voice: VoiceOption, apiKey: string): Promise<Blob> {
+  const attempts: { model: string; voiceName: string; promptText: string }[] = [
+    {
+      model: 'gemini-2.5-flash-preview-tts',
+      voiceName: voice,
+      promptText: `Read aloud in clear standard Mandarin Chinese: ${text}`,
+    },
+    {
+      model: 'gemini-3.8-flash-lite-tts',
+      voiceName: DIRECT_FAILOVER_VOICE_MAP[voice] ?? 'Kore',
+      promptText: text,
+    },
+  ];
+
+  let lastError: unknown;
+
+  for (const cfg of attempts) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: cfg.promptText }],
+            },
+          ],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: cfg.voiceName,
+                },
+              },
+            },
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error('[Direct Gemini TTS Error]', { model: cfg.model, status: res.status, errText });
+        if (res.status === 403 || (res.status === 400 && errText.includes('API_KEY_INVALID'))) {
+          throw new TtsApiError(
+            'مفتاح Gemini API غير صالح. يرجى تحديثه من «إعدادات الصوت / API Key».',
+            { code: 'INVALID_API_KEY', status: res.status }
+          );
+        }
+        lastError = new TtsApiError('تعذر توليد الصوت من Gemini API.', { status: res.status });
+        continue;
+      }
+
+      const json = (await res.json()) as {
+        candidates?: Array<{
+          content?: {
+            parts?: Array<{
+              inlineData?: { data?: string; mimeType?: string };
+            }>;
+          };
+        }>;
+      };
+      const parts = json?.candidates?.[0]?.content?.parts ?? [];
+      const audioPart = parts.find((p) => p.inlineData?.data);
+      const base64Audio = audioPart?.inlineData?.data;
+      if (!base64Audio) {
+        lastError = new Error(`EMPTY_AUDIO_RESPONSE (${cfg.model})`);
+        continue;
+      }
+
+      return pcmToWavBlob(base64Audio, parseSampleRate(audioPart?.inlineData?.mimeType));
+    } catch (err) {
+      if (err instanceof TtsApiError && err.code === 'INVALID_API_KEY') {
+        throw err;
+      }
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('تعذر توليد الصوت عبر Gemini.');
 }
 
 export async function getMandarinAudioBlob(text: string, voice: VoiceOption): Promise<Blob> {
@@ -180,55 +396,98 @@ export async function getMandarinAudioBlob(text: string, voice: VoiceOption): Pr
   if (existingPromise) return existingPromise;
 
   const fetchPromise = (async () => {
+    const clientApiKey = resolveClientGeminiApiKey();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (clientApiKey) {
+      headers['x-gemini-api-key'] = clientApiKey;
+    }
+
     let response: Response | null = null;
+    let serverNetworkError: unknown = null;
+
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         response = await fetch('/api/tts', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          headers,
           body: JSON.stringify({ text: cleanText, voice }),
         });
         if (response.ok || (response.status !== 502 && response.status !== 503 && response.status !== 504)) {
           break;
         }
       } catch (netErr) {
-        if (attempt === 2) throw netErr;
+        serverNetworkError = netErr;
+        if (attempt === 2) break;
       }
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 300));
+    }
+
+    // If backend /api/tts is unavailable (e.g., standalone static tab or redirected proxy)
+    // and we have a client-side API key, call Gemini REST API directly.
+    const serverContentType = response?.headers.get('content-type') ?? '';
+    const serverReturnedNonJsonFailure =
+      response !== null && !response.ok && !serverContentType.includes('application/json');
+
+    if ((!response || serverReturnedNonJsonFailure || response.status === 404 || response.status === 405) && clientApiKey) {
+      console.warn('[TTS] /api/tts unavailable in external browser; using direct Gemini API with user key.');
+      const directBlob = await fetchDirectGeminiTts(cleanText, voice, clientApiKey);
+      memoryCache.set(key, directBlob);
+      await writeToIndexedDb(key, directBlob);
+      return directBlob;
     }
 
     if (!response) {
-      throw new Error('تعذر الاتصال بخادم الصوت.');
+      console.error('[Gemini TTS Network Error]', serverNetworkError);
+      throw new TtsApiError(
+        clientApiKey
+          ? 'تعذر الاتصال بخادم الصوت. تحقق من الاتصال بالإنترنت.'
+          : 'تعذر الاتصال بخادم الصوت. أضف مفتاح Gemini API من «إعدادات الصوت / API Key» للتشغيل في المتصفح الخارجي.',
+        { code: clientApiKey ? 'NETWORK_ERROR' : 'MISSING_API_KEY' }
+      );
     }
 
     if (!response.ok) {
       let errorMsg = 'تعذر توليد الصوت الصيني. يرجى المحاولة مرة أخرى.';
+      let code: string | undefined;
       let detail = `HTTP ${response.status}`;
-      try {
-        const errJson = await response.json();
-        if (typeof errJson?.error === 'string') {
-          errorMsg = errJson.error;
+
+      if (serverContentType.includes('application/json')) {
+        try {
+          const errJson = await response.json();
+          if (typeof errJson?.error === 'string') errorMsg = errJson.error;
+          if (typeof errJson?.code === 'string') code = errJson.code;
+          if (typeof errJson?.detail === 'string') detail = errJson.detail;
+        } catch {
+          // Ignore JSON parse errors
         }
-        if (typeof errJson?.detail === 'string') {
-          detail = errJson.detail;
-        }
-      } catch {
-        // Ignore non-JSON body
+      } else if (!clientApiKey) {
+        code = 'MISSING_API_KEY';
+        errorMsg = 'لتشغيل الصوت في متصفح خارجي، أدخل مفتاح Gemini API من «إعدادات الصوت / API Key».';
       }
+
       console.error('[Gemini TTS Client Error]', {
         status: response.status,
         voice,
         text: cleanText,
+        code,
         errorMsg,
         detail,
       });
-      throw new Error(errorMsg);
+
+      // If server lacked a key or returned non-JSON proxy error, try direct call if user supplied a key
+      if (clientApiKey && code !== 'INVALID_API_KEY' && response.status >= 500) {
+        const directBlob = await fetchDirectGeminiTts(cleanText, voice, clientApiKey);
+        memoryCache.set(key, directBlob);
+        await writeToIndexedDb(key, directBlob);
+        return directBlob;
+      }
+
+      throw new TtsApiError(errorMsg, { code, status: response.status });
     }
 
-    const contentType = response.headers.get('content-type') ?? '';
     let wavBlob: Blob;
-
-    if (contentType.includes('application/json')) {
+    if (serverContentType.includes('application/json')) {
       const data = (await response.json()) as {
         audioBase64?: string;
         sampleRate?: number;
@@ -239,9 +498,19 @@ export async function getMandarinAudioBlob(text: string, voice: VoiceOption): Pr
         throw err;
       }
       wavBlob = pcmToWavBlob(data.audioBase64, data.sampleRate ?? 24000);
-    } else {
+    } else if (serverContentType.includes('audio/')) {
       const rawBlob = await response.blob();
       wavBlob = rawBlob.type === 'audio/wav' ? rawBlob : new Blob([rawBlob], { type: 'audio/wav' });
+    } else {
+      // Proxy returned HTML (e.g. login redirect in standalone tab) instead of JSON/audio
+      if (clientApiKey) {
+        wavBlob = await fetchDirectGeminiTts(cleanText, voice, clientApiKey);
+      } else {
+        throw new TtsApiError(
+          'لتشغيل الصوت في نافذة متصفح خارجية، يرجى إضافة مفتاح Gemini API من «إعدادات الصوت / API Key».',
+          { code: 'MISSING_API_KEY' }
+        );
+      }
     }
 
     memoryCache.set(key, wavBlob);
@@ -282,17 +551,15 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 // Single active playback controller (handles both WAV <audio> and fallback SpeechSynthesis)
-let activeAudio: HTMLAudioElement | null = null;
 let activeObjectUrl: string | null = null;
 let activeSessionId = 0;
 
 export function stopActiveAudio(): void {
   activeSessionId += 1;
-  if (activeAudio) {
-    activeAudio.pause();
-    activeAudio.onended = null;
-    activeAudio.onerror = null;
-    activeAudio = null;
+  if (sharedAudioElement) {
+    sharedAudioElement.pause();
+    sharedAudioElement.onended = null;
+    sharedAudioElement.onerror = null;
   }
   if (activeObjectUrl) {
     URL.revokeObjectURL(activeObjectUrl);
@@ -308,8 +575,8 @@ export function stopActiveAudio(): void {
 }
 
 export function updateActivePlaybackSpeed(speed: PlaybackSpeed): void {
-  if (activeAudio) {
-    activeAudio.playbackRate = speed;
+  if (sharedAudioElement) {
+    sharedAudioElement.playbackRate = speed;
   }
 }
 
@@ -370,10 +637,6 @@ function playBlobOnce(blob: Blob, speed: PlaybackSpeed, sessionId: number): Prom
       return;
     }
 
-    if (activeAudio) {
-      activeAudio.pause();
-      activeAudio = null;
-    }
     if (activeObjectUrl) {
       URL.revokeObjectURL(activeObjectUrl);
       activeObjectUrl = null;
@@ -381,42 +644,42 @@ function playBlobOnce(blob: Blob, speed: PlaybackSpeed, sessionId: number): Prom
 
     const url = URL.createObjectURL(blob);
     activeObjectUrl = url;
-    const audio = new Audio(url);
-    audio.playbackRate = speed;
-    activeAudio = audio;
 
-    audio.onended = () => {
-      if (activeAudio === audio) {
-        activeAudio = null;
-      }
+    // Reuse the user-gesture-unlocked HTMLAudioElement for Safari/Edge/Chrome reliability
+    const audio = sharedAudioElement ?? new Audio();
+    sharedAudioElement = audio;
+    audio.pause();
+    audio.onended = null;
+    audio.onerror = null;
+    audio.src = url;
+    audio.playbackRate = speed;
+
+    const cleanup = () => {
       if (activeObjectUrl === url) {
         URL.revokeObjectURL(url);
         activeObjectUrl = null;
       }
+      audio.onended = null;
+      audio.onerror = null;
+    };
+
+    audio.onended = () => {
+      cleanup();
       resolve();
     };
 
     audio.onerror = () => {
-      if (activeAudio === audio) {
-        activeAudio = null;
-      }
-      if (activeObjectUrl === url) {
-        URL.revokeObjectURL(url);
-        activeObjectUrl = null;
-      }
+      cleanup();
       reject(new Error('تعذر تشغيل الملف الصوتي في المتصفح.'));
     };
 
-    audio.play().catch((err) => {
-      if (activeAudio === audio) {
-        activeAudio = null;
-      }
-      if (activeObjectUrl === url) {
-        URL.revokeObjectURL(url);
-        activeObjectUrl = null;
-      }
-      reject(err instanceof Error ? err : new Error('تعذر تشغيل الصوت.'));
-    });
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err) => {
+        cleanup();
+        reject(err instanceof Error ? err : new Error('تعذر تشغيل الصوت.'));
+      });
+    }
   });
 }
 
@@ -428,9 +691,11 @@ export async function playMandarinText(
     onLoading?: () => void;
     onPlaying?: () => void;
     onEnded?: () => void;
-    onFallback?: (reason: string) => void;
+    onFallback?: (reason: string, needsApiKey?: boolean) => void;
   }
 ): Promise<void> {
+  // Synchronously unlock AudioContext & HTMLAudioElement inside the user click gesture
+  unlockAudioPlayback();
   stopActiveAudio();
   const sessionId = activeSessionId;
 
@@ -448,10 +713,14 @@ export async function playMandarinText(
     }
 
     console.error('[TTS Playback Fallback Triggered]', err);
+    const needsApiKey =
+      err instanceof TtsApiError &&
+      (err.code === 'MISSING_API_KEY' || err.code === 'INVALID_API_KEY');
     const reason =
       err instanceof Error ? err.message : 'تعذر الاتصال بخدمة صوت Gemini.';
     callbacks?.onFallback?.(
-      `${reason} — تم التبديل تلقائياً لصوت المتصفح الصيني (zh-CN) مؤقتاً.`
+      `${reason} — تم التبديل تلقائياً لصوت المتصفح الصيني (zh-CN) مؤقتاً.`,
+      needsApiKey
     );
     callbacks?.onPlaying?.();
     await speakWithBrowserFallback(text, speed, voice, sessionId);
@@ -470,10 +739,11 @@ export async function playMandarinSequence(
     onLoading?: () => void;
     onStepPlaying?: (index: number) => void;
     onEnded?: () => void;
-    onFallback?: (reason: string) => void;
+    onFallback?: (reason: string, needsApiKey?: boolean) => void;
   },
   pauseMs = 450
 ): Promise<void> {
+  unlockAudioPlayback();
   stopActiveAudio();
   const sessionId = activeSessionId;
 
@@ -490,10 +760,14 @@ export async function playMandarinSequence(
   } catch (err: unknown) {
     if (sessionId !== activeSessionId) return;
     console.error('[TTS Sequence Fallback Triggered]', err);
+    const needsApiKey =
+      err instanceof TtsApiError &&
+      (err.code === 'MISSING_API_KEY' || err.code === 'INVALID_API_KEY');
     const reason =
       err instanceof Error ? err.message : 'تعذر الاتصال بخدمة صوت Gemini.';
     callbacks?.onFallback?.(
-      `${reason} — تم التبديل تلقائياً لصوت المتصفح الصيني (zh-CN) مؤقتاً.`
+      `${reason} — تم التبديل تلقائياً لصوت المتصفح الصيني (zh-CN) مؤقتاً.`,
+      needsApiKey
     );
     useFallback = true;
   }
