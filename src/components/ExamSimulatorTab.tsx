@@ -13,7 +13,7 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
-import { ConversationItem } from '../data';
+import { ConversationItem, LessonFilter } from '../data';
 import {
   MandarinSequenceItem,
   PlaybackSpeed,
@@ -156,6 +156,7 @@ export function ExamSimulatorTab({
   onPlaySequence,
   onStopAudio,
 }: ExamSimulatorTabProps) {
+  const [lessonFilter, setLessonFilter] = useState<LessonFilter>('all');
   const [sourceMode, setSourceMode] = useState<'all' | 'bookmarked'>('all');
   const [showChoicePinyin, setShowChoicePinyin] = useState(true);
 
@@ -169,9 +170,17 @@ export function ExamSimulatorTab({
 
   const autoPlayTriggerRef = useRef<string | null>(null);
 
+  const lessonScopedItems = useMemo(
+    () => (lessonFilter === 'all' ? items : items.filter((i) => i.lesson === lessonFilter)),
+    [items, lessonFilter]
+  );
+
+  const bazz1Count = useMemo(() => items.filter((i) => i.lesson === 'bazz1').length, [items]);
+  const bazz2Count = useMemo(() => items.filter((i) => i.lesson === 'bazz2').length, [items]);
+
   const bookmarkedItems = useMemo(
-    () => items.filter((i) => bookmarks.has(i.id)),
-    [items, bookmarks]
+    () => lessonScopedItems.filter((i) => bookmarks.has(i.id)),
+    [lessonScopedItems, bookmarks]
   );
 
   const currentRound = rounds[currentIndex] ?? null;
@@ -204,12 +213,13 @@ export function ExamSimulatorTab({
   }, [phase, currentIndex, currentRound, playCurrentPrompt]);
 
   const startExam = (customSource?: ConversationItem[]) => {
-    const pool = customSource ?? (sourceMode === 'bookmarked' ? bookmarkedItems : items);
+    const pool = customSource ?? (sourceMode === 'bookmarked' ? bookmarkedItems : lessonScopedItems);
     if (pool.length === 0) return;
 
     unlockAudioPlayback();
     onStopAudio();
-    const generated = buildExamRounds(pool, items, editedAnswers);
+    const distractorScope = lessonScopedItems.length >= 4 ? lessonScopedItems : items;
+    const generated = buildExamRounds(pool, distractorScope, editedAnswers);
     autoPlayTriggerRef.current = null;
     setRounds(generated);
     setCurrentIndex(0);
@@ -289,17 +299,62 @@ export function ExamSimulatorTab({
 
   // ---------------- SETUP SCREEN ----------------
   if (phase === 'setup') {
-    const selectedCount = sourceMode === 'bookmarked' ? bookmarkedItems.length : items.length;
+    const selectedCount = sourceMode === 'bookmarked' ? bookmarkedItems.length : lessonScopedItems.length;
+    const activeLessonLabel =
+      lessonFilter === 'all' ? 'BAZZ 1 & 2' : lessonFilter === 'bazz1' ? 'BAZZ 1' : 'BAZZ 2';
 
     return (
       <div className="space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            محاكي امتحان الدكتور — استماع ومحادثة
-          </h1>
-          <p className="text-sm text-slate-600 max-w-2xl">
-            تدريب تفاعلي يحاكي الامتحان الشفوي: استمع لسؤال الدكتور دون رؤية النص، ثم حدد السؤال الذي سمعته واختر الرد الصحيح.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              محاكي امتحان الدكتور — استماع ومحادثة
+            </h1>
+            <p className="text-sm text-slate-600 max-w-2xl">
+              تدريب تفاعلي يحاكي الامتحان الشفوي: استمع لسؤال الدكتور دون رؤية النص، ثم حدد السؤال الذي سمعته واختر الرد الصحيح.
+            </p>
+          </div>
+
+          {/* Lesson Switcher: الكل | BAZZ 1 | BAZZ 2 */}
+          <div
+            className="inline-flex items-center p-0.5 bg-slate-200/75 rounded-lg self-start md:self-auto shrink-0"
+            role="group"
+            aria-label="اختيار درس الامتحان"
+          >
+            <button
+              type="button"
+              onClick={() => setLessonFilter('all')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                lessonFilter === 'all'
+                  ? 'bg-white text-[#0F4C81] font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              الكل ({items.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLessonFilter('bazz1')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                lessonFilter === 'bazz1'
+                  ? 'bg-white text-[#0F4C81] font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              BAZZ 1 ({bazz1Count})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLessonFilter('bazz2')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                lessonFilter === 'bazz2'
+                  ? 'bg-white text-[#0F4C81] font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              BAZZ 2 ({bazz2Count})
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -308,7 +363,9 @@ export function ExamSimulatorTab({
             <div className="space-y-6">
               {/* Source selection */}
               <div className="space-y-2.5">
-                <h2 className="text-sm font-semibold text-slate-900">١. مصدر الأسئلة</h2>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  ١. مصدر الأسئلة ({activeLessonLabel})
+                </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -322,11 +379,11 @@ export function ExamSimulatorTab({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold">جميع الأسئلة</span>
                       <span className="text-xs font-medium text-slate-500 tabular-nums">
-                        {items.length} سؤال
+                        {lessonScopedItems.length} سؤال
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 mt-1">
-                      تدريب شامل على كامل بنك أسئلة BAZZ 1 بترتيب عشوائي.
+                      تدريب شامل على كامل بنك أسئلة {activeLessonLabel} بترتيب عشوائي.
                     </p>
                   </button>
 

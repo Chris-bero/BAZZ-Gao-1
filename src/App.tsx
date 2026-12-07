@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, KeyRound, Settings, X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import {
   CustomStudySentence,
   INITIAL_CONVERSATION_ITEMS,
@@ -7,12 +7,11 @@ import {
 } from './data';
 import {
   getMandarinAudioBlob,
-  isRunningInExternalBrowser,
   MandarinSequenceItem,
   PlaybackSpeed,
+  PlayMandarinOptions,
   playMandarinSequence,
   playMandarinText,
-  resolveClientGeminiApiKey,
   sanitizeFilename,
   stopActiveAudio,
   triggerBlobDownload,
@@ -35,7 +34,6 @@ import { AudioControlsBar } from './components/AudioControlsBar';
 import { StudyBankTab } from './components/StudyBankTab';
 import { ExamSimulatorTab } from './components/ExamSimulatorTab';
 import { VoiceGeneratorTab } from './components/VoiceGeneratorTab';
-import { ApiKeyModal } from './components/ApiKeyModal';
 
 type TabId = 'bank' | 'exam' | 'generator';
 
@@ -61,10 +59,7 @@ export default function App() {
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [activeAudioLabel, setActiveAudioLabel] = useState<string | null>(null);
-  const [errorBanner, setErrorBanner] = useState<{ message: string; needsApiKey?: boolean } | null>(
-    null
-  );
-  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const bookmarksSet = useMemo(() => new Set(bookmarkList), [bookmarkList]);
 
@@ -83,37 +78,6 @@ export default function App() {
   useEffect(() => {
     saveAudioPrefs({ voice, speed });
   }, [voice, speed]);
-
-  // If opened in an external standalone browser tab and neither a server key nor a client key is found,
-  // prompt the user once to enter their Gemini API key.
-  useEffect(() => {
-    if (!isRunningInExternalBrowser()) return;
-    if (resolveClientGeminiApiKey()) return;
-    if (sessionStorage.getItem('bazz_api_key_prompted')) return;
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('/api/health', { credentials: 'same-origin' });
-        const ct = res.headers.get('content-type') ?? '';
-        if (res.ok && ct.includes('application/json')) {
-          const data = (await res.json()) as { hasServerKey?: boolean };
-          if (data?.hasServerKey) return;
-        }
-      } catch {
-        // Standalone static build without Express server
-      }
-
-      if (!cancelled) {
-        sessionStorage.setItem('bazz_api_key_prompted', '1');
-        setIsApiKeyModalOpen(true);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Clean up audio on unmount
   useEffect(() => {
@@ -144,6 +108,7 @@ export default function App() {
 
   const handleTabSwitch = (nextTab: TabId) => {
     handleStopAudio();
+    setErrorBanner(null);
     setActiveTab(nextTab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -182,7 +147,7 @@ export default function App() {
   }, []);
 
   const handlePlayText = useCallback(
-    async (key: string, text: string, label: string, staticUrl?: string) => {
+    async (key: string, text: string, label: string, options?: PlayMandarinOptions) => {
       // Unlock AudioContext & HTMLAudioElement synchronously inside the user's click handler
       unlockAudioPlayback();
       setErrorBanner(null);
@@ -207,15 +172,8 @@ export default function App() {
               setPlayingKey(null);
               setActiveAudioLabel(null);
             },
-            onFallback: (reason, needsApiKey) => {
-              setErrorBanner({ message: reason, needsApiKey });
-              if (needsApiKey && isRunningInExternalBrowser() && !sessionStorage.getItem('bazz_api_key_prompted')) {
-                sessionStorage.setItem('bazz_api_key_prompted', '1');
-                setIsApiKeyModalOpen(true);
-              }
-            },
           },
-          staticUrl
+          options
         );
       } catch (err: unknown) {
         setLoadingKey(null);
@@ -224,11 +182,7 @@ export default function App() {
         if (err instanceof Error && err.name === 'NotAllowedError') {
           throw err;
         }
-        console.error('[App Audio Error]', err);
-        setErrorBanner({
-          message:
-            err instanceof Error ? err.message : 'تعذر تشغيل الصوت الصيني. يرجى المحاولة مرة أخرى.',
-        });
+        console.warn('[App Audio Playback Warning]', err);
       }
     },
     [voice, speed]
@@ -255,13 +209,6 @@ export default function App() {
             setPlayingKey(null);
             setActiveAudioLabel(null);
           },
-          onFallback: (reason, needsApiKey) => {
-            setErrorBanner({ message: reason, needsApiKey });
-            if (needsApiKey && isRunningInExternalBrowser() && !sessionStorage.getItem('bazz_api_key_prompted')) {
-              sessionStorage.setItem('bazz_api_key_prompted', '1');
-              setIsApiKeyModalOpen(true);
-            }
-          },
         });
       } catch (err: unknown) {
         setLoadingKey(null);
@@ -270,27 +217,23 @@ export default function App() {
         if (err instanceof Error && err.name === 'NotAllowedError') {
           throw err;
         }
-        console.error('[App Audio Sequence Error]', err);
-        setErrorBanner({
-          message:
-            err instanceof Error ? err.message : 'تعذر تشغيل التسلسل الصوتي. يرجى المحاولة مرة أخرى.',
-        });
+        console.warn('[App Audio Sequence Warning]', err);
       }
     },
     [voice, speed]
   );
 
   const handleDownloadAudio = useCallback(
-    async (key: string, text: string, filenameBase: string, staticUrl?: string) => {
+    async (key: string, text: string, filenameBase: string) => {
       setErrorBanner(null);
       setDownloadingKey(key);
       try {
-        const blob = await getMandarinAudioBlob(text, voice, { staticUrl });
+        const blob = await getMandarinAudioBlob(text, voice);
         triggerBlobDownload(blob, `${sanitizeFilename(filenameBase)}.wav`);
       } catch (err: unknown) {
         const message =
           err instanceof Error ? err.message : 'تعذر تحميل الملف الصوتي. يرجى المحاولة مرة أخرى.';
-        setErrorBanner({ message, needsApiKey: message.includes('API') });
+        setErrorBanner(message);
       } finally {
         setDownloadingKey(null);
       }
@@ -300,10 +243,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
-      {/* Clean 3-Zone Top Navigation Bar */}
+      {/* Clean Minimal Top Navigation Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200/90">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
-          {/* Zone 1: Brand Wordmark */}
+          {/* Brand Wordmark */}
           <button
             type="button"
             onClick={() => handleTabSwitch('bank')}
@@ -313,7 +256,7 @@ export default function App() {
             BAZZ <span className="font-zh text-[#0F4C81]">中文</span>
           </button>
 
-          {/* Zone 2: Primary Text Navigation Tabs (Desktop) */}
+          {/* Primary Text Navigation Tabs (Desktop) */}
           <nav className="hidden md:flex items-center gap-7" aria-label="الأقسام الرئيسية">
             <button
               type="button"
@@ -349,18 +292,6 @@ export default function App() {
               مولد الصوتيات
             </button>
           </nav>
-
-          {/* Zone 3: Audio Settings / API Key Trigger */}
-          <div className="shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsApiKeyModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Settings className="w-3.5 h-3.5 text-slate-600" />
-              <span>إعدادات الصوت / API Key</span>
-            </button>
-          </div>
         </div>
       </header>
 
@@ -417,36 +348,24 @@ export default function App() {
           onStopAudio={handleStopAudio}
         />
 
-        {/* Error / Fallback Notice Banner */}
-        {errorBanner && (
+        {/* Custom Generator Notice Banner (never shown on Tab 1 / Tab 2 lessons) */}
+        {errorBanner && activeTab === 'generator' && (
           <div
             role="alert"
             className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>{errorBanner.message}</span>
+              <span>{errorBanner}</span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {errorBanner.needsApiKey && (
-                <button
-                  type="button"
-                  onClick={() => setIsApiKeyModalOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-[#0F4C81] hover:bg-[#0c3e6b] rounded-lg transition-colors whitespace-nowrap shrink-0"
-                >
-                  <KeyRound className="w-3 h-3" />
-                  إدخال API Key
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setErrorBanner(null)}
-                aria-label="إغلاق التنبيه"
-                className="p-1 text-amber-600 hover:text-amber-900 rounded-md"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setErrorBanner(null)}
+              aria-label="إغلاق التنبيه"
+              className="p-1 text-amber-600 hover:text-amber-900 rounded-md"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
@@ -462,12 +381,12 @@ export default function App() {
             loadingKey={loadingKey}
             downloadingKey={downloadingKey}
             onToggleBookmark={handleToggleBookmark}
-            onPlayText={(key, text, label, staticUrl) => void handlePlayText(key, text, label, staticUrl)}
+            onPlayText={(key, text, label, staticUrl) =>
+              void handlePlayText(key, text, label, { staticUrl, staticOnly: true })
+            }
             onPlaySequence={(key, seqItems, label) => void handlePlaySequence(key, seqItems, label)}
             onStopAudio={handleStopAudio}
-            onDownloadAudio={(key, text, filename, staticUrl) =>
-              void handleDownloadAudio(key, text, filename, staticUrl)
-            }
+            onDownloadAudio={(key, text, filename) => void handleDownloadAudio(key, text, filename)}
             onSaveEditedAnswer={handleSaveEditedAnswer}
             onResetEditedAnswer={handleResetEditedAnswer}
             onDeleteCustomSentence={handleDeleteCustomSentence}
@@ -484,7 +403,9 @@ export default function App() {
             loadingKey={loadingKey}
             onSpeedChange={handleSpeedChange}
             onToggleBookmark={handleToggleBookmark}
-            onPlayText={handlePlayText}
+            onPlayText={(key, text, label, staticUrl) =>
+              handlePlayText(key, text, label, { staticUrl, staticOnly: true })
+            }
             onPlaySequence={handlePlaySequence}
             onStopAudio={handleStopAudio}
           />
@@ -500,7 +421,7 @@ export default function App() {
             onStopAudio={handleStopAudio}
             onDownloadAudio={(key, text, filename) => void handleDownloadAudio(key, text, filename)}
             onSaveToStudyBank={handleSaveCustomSentence}
-            onError={(msg) => setErrorBanner({ message: msg })}
+            onError={(msg) => setErrorBanner(msg)}
           />
         )}
       </main>
@@ -509,21 +430,9 @@ export default function App() {
       <footer className="border-t border-slate-200/80 bg-white mt-8">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>BAZZ Mandarin Studio — ممارسة المحادثة والقراءة الصينية</span>
-          <span>يتم حفظ العلامات المرجعية والصوتيات محلياً على جهازك لسرعة الاستماع</span>
+          <span>صوتيات BAZZ 1 و BAZZ 2 تعمل مباشرة بدون إنترنت مع حفظ العلامات المرجعية محلياً</span>
         </div>
       </footer>
-
-      {/* External Browser API Key & Pre-Bundled Audio Pack Modal */}
-      <ApiKeyModal
-        isOpen={isApiKeyModalOpen}
-        voice={voice}
-        onClose={() => setIsApiKeyModalOpen(false)}
-        onSaved={(hasKey) => {
-          if (hasKey) {
-            setErrorBanner(null);
-          }
-        }}
-      />
     </div>
   );
 }

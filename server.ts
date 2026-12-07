@@ -34,8 +34,8 @@ try {
   // Ignore if read-only fs
 }
 
-function getGeminiClient(overrideApiKey?: string): GoogleGenAI {
-  const apiKey = overrideApiKey?.trim() || process.env.GEMINI_API_KEY;
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error('MISSING_API_KEY');
   }
@@ -165,27 +165,28 @@ async function callSingleTtsModel(
   };
 }
 
-// Track per-model cooldowns on the built-in server key so exhausted models are skipped immediately
+// Track per-model cooldowns on the server key so exhausted models are skipped without hammering upstream APIs
 const modelCooldownUntil = new Map<string, number>();
+let lastCooldownError: unknown = null;
 
-async function generateWithClient(
+async function generateWithServerClient(
   ai: GoogleGenAI,
   text: string,
-  voiceName: string,
-  trackGlobalCooldown: boolean
+  voiceName: string
 ): Promise<GeneratedTtsAudio> {
   let lastError: unknown;
 
   for (const model of TTS_MODEL_CHAIN) {
-    if (trackGlobalCooldown) {
-      const cooldown = modelCooldownUntil.get(model) ?? 0;
-      if (Date.now() < cooldown) {
-        continue;
-      }
+    const cooldown = modelCooldownUntil.get(model) ?? 0;
+    if (Date.now() < cooldown) {
+      continue;
     }
 
     try {
-      return await callSingleTtsModel(ai, model, text, voiceName);
+      const result = await callSingleTtsModel(ai, model, text, voiceName);
+      // Clear cooldown state if a model succeeds
+      modelCooldownUntil.delete(model);
+      return result;
     } catch (err: unknown) {
       const firstStatus =
         typeof err === 'object' && err !== null && 'status' in err
@@ -196,7 +197,9 @@ async function generateWithClient(
       if (firstStatus === 503) {
         await new Promise((r) => setTimeout(r, 900));
         try {
-          return await callSingleTtsModel(ai, model, text, voiceName);
+          const retryResult = await callSingleTtsModel(ai, model, text, voiceName);
+          modelCooldownUntil.delete(model);
+          return retryResult;
         } catch (retryErr: unknown) {
           err = retryErr;
         }
@@ -217,23 +220,36 @@ async function generateWithClient(
         throw err;
       }
 
-      if (status === 429 && trackGlobalCooldown) {
-        const isDailyQuota = msg.includes('PerDay') || msg.includes('per day');
-        // Cooldown for 10 min on daily quota exhaustion, 60s on RPM exhaustion
-        modelCooldownUntil.set(model, Date.now() + (isDailyQuota ? 10 * 60_000 : 60_000));
+      if (status === 429) {
+        const isDailyQuota =
+          msg.includes('PerDay') ||
+          msg.includes('per day') ||
+          msg.includes('GenerateRequestsPerDay');
+        if (isDailyQuota) {
+          // Only cooldown for 10 min on true daily quota exhaustion
+          modelCooldownUntil.set(model, Date.now() + 10 * 60_000);
+          lastCooldownError = err;
+        }
+      } else if (status === 404) {
+        // Cooldown unsupported/unavailable model for 10 min so subsequent requests jump straight to working models
+        modelCooldownUntil.set(model, Date.now() + 10 * 60_000);
       }
 
-      console.warn('[Gemini TTS model attempt failed, trying next model]', {
+      console.log('[Gemini TTS failover]', {
         model,
         status,
-        message: msg.slice(0, 220),
+        reason: msg.slice(0, 140),
       });
     }
   }
 
-  // If all models were skipped due to cooldown, try the last tier once to surface accurate fresh status
+  // If all models are currently in cooldown, immediately return the stored quota error without firing redundant upstream 429s
+  if (!lastError && lastCooldownError) {
+    throw lastCooldownError;
+  }
+
   if (!lastError) {
-    return await callSingleTtsModel(ai, TTS_MODEL_CHAIN[TTS_MODEL_CHAIN.length - 1], text, voiceName);
+    return await callSingleTtsModel(ai, TTS_MODEL_CHAIN[0], text, voiceName);
   }
 
   throw lastError;
@@ -241,8 +257,7 @@ async function generateWithClient(
 
 async function generateMandarinTts(
   text: string,
-  voiceName: string,
-  overrideApiKey?: string
+  voiceName: string
 ): Promise<GeneratedTtsAudio> {
   const cacheKey = `${voiceName}::${text}`;
   const cached = getServerCache(cacheKey);
@@ -250,29 +265,8 @@ async function generateMandarinTts(
     return cached;
   }
 
-  const trimmedOverride = overrideApiKey?.trim();
-  const hasBuiltInKey = Boolean(process.env.GEMINI_API_KEY);
-
-  if (trimmedOverride) {
-    try {
-      const userAi = getGeminiClient(trimmedOverride);
-      const userResult = await generateWithClient(userAi, text, voiceName, false);
-      setServerCache(cacheKey, userResult);
-      return userResult;
-    } catch (userKeyErr: unknown) {
-      if (hasBuiltInKey && trimmedOverride !== process.env.GEMINI_API_KEY) {
-        console.warn('[TTS] User-supplied API key failed; falling back to built-in server GEMINI_API_KEY.');
-        const serverAi = getGeminiClient();
-        const serverResult = await generateWithClient(serverAi, text, voiceName, true);
-        setServerCache(cacheKey, serverResult);
-        return serverResult;
-      }
-      throw userKeyErr;
-    }
-  }
-
   const serverAi = getGeminiClient();
-  const serverResult = await generateWithClient(serverAi, text, voiceName, true);
+  const serverResult = await generateWithServerClient(serverAi, text, voiceName);
   setServerCache(cacheKey, serverResult);
   return serverResult;
 }
@@ -290,7 +284,6 @@ async function startServer() {
       const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
       const requestedVoice = typeof req.body?.voice === 'string' ? req.body.voice : 'Aoede';
       const voiceName = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : 'Aoede';
-      const userApiKey = req.header('x-gemini-api-key')?.trim() || undefined;
 
       if (!rawText) {
         res.status(400).json({ error: 'النص الصيني مطلوب لتوليد الصوت.' });
@@ -302,7 +295,7 @@ async function startServer() {
         return;
       }
 
-      const result = await generateMandarinTts(rawText, voiceName, userApiKey);
+      const result = await generateMandarinTts(rawText, voiceName);
 
       res.status(200);
       res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -314,11 +307,27 @@ async function startServer() {
           ? Number((err as { status?: number }).status)
           : 500;
 
+      if (status === 429) {
+        const isDailyQuota = message.includes('PerDay') || message.includes('per day');
+        console.log('[Gemini TTS Quota Limit]', {
+          status,
+          code: isDailyQuota ? 'DAILY_QUOTA_EXCEEDED' : 'RATE_LIMITED',
+        });
+        res.status(429).json({
+          error: isDailyQuota
+            ? 'تم استنفاد الحصة المجانية اليومية لصوت Gemini على هذا المشروع (10 طلبات/يوم لكل نموذج). لزيادة الحصة، اختر مفتاح API مفعّل عليه الفوترة من Settings > Secrets، أو حاول بعد تجديد الحصة اليومية.'
+            : 'تم تجاوز حد الطلبات في الدقيقة لخدمة صوت Gemini. انتظر دقيقة ثم حاول مجدداً.',
+          code: isDailyQuota ? 'DAILY_QUOTA_EXCEEDED' : 'RATE_LIMITED',
+          detail: message,
+        });
+        return;
+      }
+
       console.error('[Gemini TTS API Error]', { status, message });
 
       if (message === 'MISSING_API_KEY') {
         res.status(500).json({
-          error: 'مفتاح Gemini API غير متوفر. يرجى إدخال المفتاح من زر «إعدادات الصوت / API Key».',
+          error: 'مفتاح Gemini API غير مضبوط على الخادم. يرجى التحقق منه في Settings > Secrets.',
           code: 'MISSING_API_KEY',
           detail: message,
         });
@@ -331,20 +340,8 @@ async function startServer() {
         (status === 400 && (message.includes('API_KEY_INVALID') || message.includes('API key')))
       ) {
         res.status(status).json({
-          error: 'مفتاح Gemini API غير صالح أو لا يملك صلاحية الوصول. يرجى مراجعته من «إعدادات الصوت / API Key».',
+          error: 'مفتاح Gemini API غير صالح أو لا يملك صلاحية الوصول. يرجى مراجعته في Settings > Secrets.',
           code: 'INVALID_API_KEY',
-          detail: message,
-        });
-        return;
-      }
-
-      if (status === 429) {
-        const isDailyQuota = message.includes('PerDay') || message.includes('per day');
-        res.status(429).json({
-          error: isDailyQuota
-            ? 'تم استنفاد الحصة المجانية اليومية لصوت Gemini على هذا المشروع (10 طلبات/يوم لكل نموذج). لزيادة الحصة، استخدم مفتاحاً من مشروع آخر أو فعّل الفوترة في Google AI Studio.'
-            : 'تم تجاوز حد الطلبات في الدقيقة لخدمة صوت Gemini. انتظر دقيقة ثم حاول مجدداً.',
-          code: isDailyQuota ? 'DAILY_QUOTA_EXCEEDED' : 'RATE_LIMITED',
           detail: message,
         });
         return;

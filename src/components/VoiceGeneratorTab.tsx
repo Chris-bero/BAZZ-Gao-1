@@ -19,6 +19,7 @@ import {
   triggerBlobDownload,
   VoiceOption,
 } from '../services/audioEngine';
+import { MissingAudioPackCard } from './MissingAudioPackCard';
 
 interface GeneratedLineItem {
   id: string;
@@ -408,6 +409,9 @@ export function VoiceGeneratorTab({
           </div>
         </section>
       )}
+
+      {/* Pre-Bundled Missing Audio Pack Generator (BAZZ 1 & BAZZ 2) */}
+      <MissingAudioPackCard voice={voice} />
     </div>
   );
 }
